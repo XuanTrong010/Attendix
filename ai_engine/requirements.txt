@@ -1,0 +1,4 @@
+# AI face engine runtime dependencies (CPU, Windows-first).
+# Models are downloaded separately; see README.md in this directory.
+opencv-contrib-python-headless>=4.10,<6
+numpy>=2.0,<3

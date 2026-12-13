@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 44" fill="none">
+  <rect x="2" y="2" width="40" height="40" rx="10" fill="#6366F1" />
+  <path d="M11.5 16.5V13.5C11.5 12.4 12.4 11.5 13.5 11.5H16.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M27.5 11.5H30.5C31.6 11.5 32.5 12.4 32.5 13.5V16.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M32.5 27.5V30.5C32.5 31.6 31.6 32.5 30.5 32.5H27.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M16.5 32.5H13.5C12.4 32.5 11.5 31.6 11.5 30.5V27.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M16.5 22.5L20.3 26.3L28 18.2" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="54" y="24" fill="#0F172A" font-family="'Be Vietnam Pro', system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em">Attendix</text>
+  <text x="54" y="38" fill="#475569" font-family="'Be Vietnam Pro', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500">AI Attendance System</text>
+</svg>

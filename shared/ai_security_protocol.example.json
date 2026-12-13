@@ -1,0 +1,17 @@
+{
+  "rights_confirmed": false,
+  "identities": [
+    {"id": "subject-01", "enroll": ["enroll/01/a.jpg", "enroll/01/b.jpg", "enroll/01/c.jpg"]},
+    {"id": "subject-02", "enroll": ["enroll/02/a.jpg", "enroll/02/b.jpg", "enroll/02/c.jpg"]}
+  ],
+  "probes": [
+    {"path": "probe/01-normal.jpg", "expected_id": "subject-01", "condition": "normal", "attack": "bona_fide", "trial_id": "normal-01"},
+    {"path": "probe/01-low-light.jpg", "expected_id": "subject-01", "condition": "low_light", "attack": "bona_fide", "trial_id": "low-light-01"},
+    {"path": "probe/01-angle.jpg", "expected_id": "subject-01", "condition": "angle", "attack": "bona_fide", "trial_id": "angle-01"},
+    {"path": "probe/unknown.jpg", "expected_id": null, "condition": "normal", "attack": "bona_fide", "trial_id": "unknown-01"},
+    {"path": "attack/print.jpg", "expected_id": "subject-01", "condition": "normal", "attack": "print", "trial_id": "print-01"},
+    {"path": "attack/screen.jpg", "expected_id": "subject-01", "condition": "normal", "attack": "screen", "trial_id": "screen-01"},
+    {"path": "attack/video-frame-01.jpg", "expected_id": "subject-01", "condition": "normal", "attack": "video", "trial_id": "video-01"},
+    {"path": "attack/video-frame-02.jpg", "expected_id": "subject-01", "condition": "normal", "attack": "video", "trial_id": "video-01"}
+  ]
+}

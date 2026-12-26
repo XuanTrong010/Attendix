@@ -664,8 +664,77 @@ body:has(.cc-mobile-drawer[open]) {
 
 .cc-auth-brand-top {
   display: grid;
-  gap: clamp(20px, 3vh, 28px);
+  gap: clamp(16px, 2.2vh, 22px);
   max-width: 468px;
+}
+
+/* Quy Nhon University (QNU) Institutional Header Lockup */
+.cc-auth-university {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: var(--border-width-thin) solid var(--color-auth-border);
+}
+
+.cc-qnu-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: var(--border-width-thin) solid var(--color-auth-border);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+[data-theme="obsidian"] .cc-qnu-badge {
+  background: #f4f4f5;
+  border-color: rgba(244, 244, 245, 0.24);
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.14);
+}
+
+.cc-qnu-badge--sm {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 1px;
+}
+
+.cc-qnu-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.cc-auth-university-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cc-auth-university-vi {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.025em;
+  line-height: 1.25;
+  color: var(--color-auth-text);
+}
+
+.cc-auth-university-en {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  color: var(--color-auth-muted);
 }
 
 .cc-auth-brand-lockup {
@@ -903,13 +972,50 @@ body:has(.cc-mobile-drawer[open]) {
 
 .cc-auth-mobile-header {
   display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  flex-direction: column;
   background: var(--color-auth-bg);
   color: var(--color-auth-text);
   border-bottom: var(--border-width-thin) solid var(--color-auth-border);
+}
+
+.cc-auth-mobile-university {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--color-auth-border);
+  min-width: 0;
+}
+
+.cc-auth-mobile-university-copy {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.cc-auth-mobile-university .cc-auth-university-vi {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-auth-mobile-university .cc-auth-university-en {
+  font-size: 0.625rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-auth-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  min-width: 0;
 }
 
 .cc-auth-mobile-actions {

@@ -77,6 +77,22 @@ export function AuthLayout({ children }) {
 
       <aside className="cc-auth-brand-panel" aria-label={`Giới thiệu ${BRAND.name}`}>
         <div className="cc-auth-brand-top">
+          <div className="cc-auth-university">
+            <span className="cc-qnu-badge">
+              <img
+                src="/qnu-logo.png"
+                alt="Logo Trường Đại học Quy Nhơn"
+                width="44"
+                height="44"
+                className="cc-qnu-logo"
+              />
+            </span>
+            <div className="cc-auth-university-copy">
+              <span className="cc-auth-university-vi">TRƯỜNG ĐẠI HỌC QUY NHƠN</span>
+              <span className="cc-auth-university-en">QUY NHON UNIVERSITY</span>
+            </div>
+          </div>
+
           <div className="cc-auth-brand-lockup">
             <span className="cc-brand-mark" aria-hidden="true">
               <AttendixMark size={40} />
@@ -123,18 +139,35 @@ export function AuthLayout({ children }) {
 
       <div className="cc-auth-main-wrap">
         <header className="cc-auth-mobile-header">
-          <div className="cc-auth-mobile-brand">
-            <span className="cc-brand-mark" aria-hidden="true">
-              <AttendixMark size={36} />
+          <div className="cc-auth-mobile-university">
+            <span className="cc-qnu-badge cc-qnu-badge--sm">
+              <img
+                src="/qnu-logo.png"
+                alt="Logo Trường Đại học Quy Nhơn"
+                width="26"
+                height="26"
+                className="cc-qnu-logo"
+              />
             </span>
-            <div className="cc-auth-mobile-copy">
-              <strong>{BRAND.name}</strong>
-              <small>{BRAND.descriptionVi}</small>
+            <div className="cc-auth-mobile-university-copy">
+              <span className="cc-auth-university-vi">TRƯỜNG ĐẠI HỌC QUY NHƠN</span>
+              <span className="cc-auth-university-en">QUY NHON UNIVERSITY</span>
             </div>
           </div>
-          <div className="cc-auth-mobile-actions">
-            <ServiceStatus />
-            <ThemeSwitcher variant="surface" />
+          <div className="cc-auth-mobile-bar">
+            <div className="cc-auth-mobile-brand">
+              <span className="cc-brand-mark" aria-hidden="true">
+                <AttendixMark size={34} />
+              </span>
+              <div className="cc-auth-mobile-copy">
+                <strong>{BRAND.name}</strong>
+                <small>{BRAND.descriptionVi}</small>
+              </div>
+            </div>
+            <div className="cc-auth-mobile-actions">
+              <ServiceStatus />
+              <ThemeSwitcher variant="surface" />
+            </div>
           </div>
         </header>
 

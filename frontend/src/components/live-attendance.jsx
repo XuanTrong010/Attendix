@@ -26,7 +26,6 @@ import {
   StudentAvatar,
 } from './attendance/index.jsx'
 import {
-  Alert,
   Button,
   Card,
   CardBody,
@@ -168,10 +167,6 @@ function Results({ session, offset, draft, setDraft, onUpdate, onUnlockAudio, on
         />
 
         <CardBody className="edit-form">
-          <Alert tone="info">
-            Hệ thống kết hợp nhận diện 3 frame và Hybrid Liveness Lite để giảm nguy cơ giả mạo ảnh/màn hình. Giảng viên luôn là người xác nhận cuối cùng và có thể đối chiếu thủ công khi cần.
-          </Alert>
-
           <FilterBar
             hasActiveFilters={Boolean(term || filter)}
             onReset={() => {

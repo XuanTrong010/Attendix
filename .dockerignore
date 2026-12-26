@@ -34,3 +34,4 @@
 **/*.jpeg
 **/*.png
 **/*.webp
+!frontend/public/qnu-logo.png

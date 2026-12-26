@@ -46,7 +46,7 @@ export const AttendanceDistributionCard = memo(function AttendanceDistributionCa
                   cy={center}
                   r={radius}
                   fill="none"
-                  stroke="#24262C"
+                  stroke="var(--chart-track, #E2E8F0)"
                   strokeWidth={strokeWidth}
                 />
                 {donut.segments.map((seg) => {

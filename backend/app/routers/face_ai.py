@@ -1,8 +1,10 @@
+from hashlib import sha256
 from io import BytesIO
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
@@ -14,8 +16,15 @@ from ..security import MAX_FRAME_BYTES, MAX_FRAME_REQUEST_BYTES, require_admin, 
 from ..response_guard import GuardedJSONResponse
 from ..services import face_ai as service
 from ..services.face_images import MAX_IMAGE_PIXELS
+from ..services.liveness import liveness_store
 from .face_images import Cipher
 from .management import Db, PositiveId
+
+
+class LivenessTestChallengeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["blink", "turn_left", "turn_right", "nod"] | None = None
+    reset: bool = False
 
 
 router = APIRouter(tags=["face AI"])
@@ -105,8 +114,130 @@ async def process_registration(student_id: PositiveId, body: RegistrationInput, 
 def test_frame(class_id: PositiveId, request: Request, data: Annotated[bytes, Depends(read_frame)], db: Db,
                cipher: Cipher, actor: Authenticated):
     validate_actor(db, actor, ('admin',))
-    result = service.recognize(db, class_id, data, cipher, request.app.state.face_runtime)
+    result = service.recognize(
+        db,
+        class_id,
+        data,
+        cipher,
+        request.app.state.face_runtime,
+        include_liveness=True,
+        passive_liveness=True,
+    )
+    # Single static photo can evaluate Face Quality + Passive PAD ONLY — never claims Active Liveness passed!
+    for idx, face in enumerate(result.faces):
+        sig = result._liveness_signals[idx] if idx < len(result._liveness_signals) else None
+        if sig:
+            pad = sig.get("passive_pad") or {}
+            qual = sig.get("quality") or {}
+            verdict = pad.get("verdict", "inconclusive")
+            if verdict == "model_unavailable":
+                st = "INCONCLUSIVE"
+                guidance = "Mô hình chống giả mạo chưa sẵn sàng — cần xác minh trực tiếp."
+            elif verdict == "suspected_spoof":
+                st = "SUSPECTED_SPOOF"
+                guidance = "Nghi ngờ giả mạo khuôn mặt — cần xác minh trực tiếp."
+            elif not qual.get("passed", True):
+                st = "INCONCLUSIVE"
+                guidance = qual.get("guidance") or "Chất lượng ảnh chưa đạt."
+            elif verdict == "pass":
+                st = "INCONCLUSIVE"
+                guidance = "Passive PAD đạt trên ảnh đơn; ảnh tĩnh KHÔNG vượt qua Active Liveness và không thể tự động điểm danh."
+            else:
+                st = "INCONCLUSIVE"
+                guidance = "Chưa đủ bằng chứng người thật trên một ảnh đơn."
+            face.liveness = {
+                "status": st,
+                "passive_only": True,
+                "active_liveness_verified": False,
+                "passive_verdict": verdict,
+                "neural_ready": pad.get("neural_ready", False),
+                "real_prob": pad.get("real_prob"),
+                "spoof_prob": pad.get("spoof_prob"),
+                "guidance": guidance,
+                "quality": qual,
+                "pose": sig.get("pose"),
+                "reason_codes": pad.get("reason_codes", []),
+                "cues": pad.get("cues", {}),
+                "model_version": sig.get("model_version"),
+                "pad_model_version": pad.get("model_version"),
+                "latency_ms": sig.get("latency_ms"),
+            }
+
     def authorize(current):
         validate_actor(current, actor, ('admin',))
         service.verify_frame_registrations(current, result)
     return GuardedJSONResponse(result, actor, authorize, biometric=True)
+
+
+@router.post("/liveness/test-challenge", dependencies=[Depends(require_admin)])
+def create_test_challenge(body: LivenessTestChallengeInput, db: Db, actor: Authenticated):
+    """Issue a live-camera Active Liveness test challenge (Admin-only, never writes attendance records)."""
+    validate_actor(db, actor, ('admin',))
+    synthetic_session_id = -(int(actor.account_id) + 100000)
+    if body.reset:
+        liveness_store.reset_session(synthetic_session_id)
+    return liveness_store.issue_challenge(
+        session_id=synthetic_session_id,
+        generation=1,
+        camera_source="local",
+        action=body.action,
+    )
+
+
+@router.post("/liveness/test-frame", dependencies=[Depends(require_admin)])
+def test_live_camera_frame(
+    request: Request,
+    data: Annotated[bytes, Depends(read_frame)],
+    db: Db,
+    actor: Authenticated,
+    frame_id: Annotated[int, Query(gt=0, le=2**31 - 1)] = 1,
+    reset: Annotated[bool, Query()] = False,
+):
+    """Evaluate a live camera frame for Quality + Blink + Head Pose + Active Challenge + Passive PAD (no attendance records)."""
+    validate_actor(db, actor, ('admin',))
+    synthetic_session_id = -(int(actor.account_id) + 100000)
+    if reset:
+        liveness_store.reset_session(synthetic_session_id)
+    engine = request.app.state.face_runtime.get()
+    raw = engine.recognize_frame(
+        {"frame_id": frame_id, "mime_type": "image/jpeg", "data": data},
+        [],
+        threshold=0.363,
+        include_liveness=True,
+        passive_liveness=True,
+    )
+    faces_payload = []
+    patches = []
+    for f in raw["faces"]:
+        faces_payload.append(
+            {
+                "bounding_box": f["bbox"],
+                "student_id": None,
+                "student_code": None,
+                "full_name": None,
+                "similarity": None,
+                "status": "unknown",
+                "_liveness_signals": f.get("liveness_signals"),
+            }
+        )
+        patches.append(f.get("_liveness_patch"))
+
+    enriched, _ = liveness_store.evaluate_frame(
+        session_id=synthetic_session_id,
+        generation=1,
+        frame_id=frame_id,
+        camera_source="local",
+        faces_payload=faces_payload,
+        patches=patches,
+        frame_digest=sha256(data).digest()[:16],
+    )
+    return {
+        "frame_id": frame_id,
+        "image_width": raw["image_width"],
+        "image_height": raw["image_height"],
+        "model_version": raw["model_version"],
+        "liveness_model_version": raw.get("liveness_model_version"),
+        "liveness_latency_ms": raw.get("liveness_latency_ms"),
+        "total_latency_ms": raw.get("total_latency_ms"),
+        "faces": enriched,
+    }

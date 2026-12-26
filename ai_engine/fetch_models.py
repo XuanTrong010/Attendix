@@ -8,10 +8,17 @@ import sys
 from tempfile import TemporaryDirectory
 import urllib.request
 
-from .config import DEFAULT_DETECTOR_FILENAME, DEFAULT_MODEL_DIR, DEFAULT_RECOGNIZER_FILENAME
+from .config import (
+    DEFAULT_DETECTOR_FILENAME,
+    DEFAULT_MODEL_DIR,
+    DEFAULT_PAD_V1SE_FILENAME,
+    DEFAULT_PAD_V2_FILENAME,
+    DEFAULT_RECOGNIZER_FILENAME,
+)
 
 
 BASE = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models"
+MINIFASNET_BASE = "https://github.com/yakhyo/face-anti-spoofing/releases/download/weights"
 ASSETS = {
     DEFAULT_DETECTOR_FILENAME: (
         f"{BASE}/face_detection_yunet/{DEFAULT_DETECTOR_FILENAME}",
@@ -20,6 +27,15 @@ ASSETS = {
     DEFAULT_RECOGNIZER_FILENAME: (
         f"{BASE}/face_recognition_sface/{DEFAULT_RECOGNIZER_FILENAME}",
         "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79", 38_696_353,
+    ),
+    # Minivision Silent-Face-Anti-Spoofing ONNX weights (Apache-2.0)
+    DEFAULT_PAD_V2_FILENAME: (
+        f"{MINIFASNET_BASE}/{DEFAULT_PAD_V2_FILENAME}",
+        "b32929adc2d9c34b9486f8c4c7bc97c1b69bc0ea9befefc380e4faae4e463907", 1_743_581,
+    ),
+    DEFAULT_PAD_V1SE_FILENAME: (
+        f"{MINIFASNET_BASE}/{DEFAULT_PAD_V1SE_FILENAME}",
+        "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676", 1_742_335,
     ),
 }
 

@@ -42,7 +42,6 @@ export default function Students({ role, canManageUnassigned }) {
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [trashPage, setTrashPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState([])
   const [dialog, setDialog] = useState(null)
   const [restoringId, setRestoringId] = useState(null)
   const restoreAction = useAction()
@@ -82,11 +81,6 @@ export default function Students({ role, canManageUnassigned }) {
     }
   }, [trash.data, trashPage])
 
-  // Clear selection when page, filter, or tab changes
-  useEffect(() => {
-    setSelectedIds([])
-  }, [page, query, classId, view])
-
   function changeClass(id) {
     setPage(1)
     setTrashPage(1)
@@ -101,27 +95,8 @@ export default function Students({ role, canManageUnassigned }) {
 
   function finished(message) {
     setDialog(null)
-    setSelectedIds([])
     toast.success(message)
     refreshAll()
-  }
-
-  const pageItems = list.data?.items ?? []
-  const pageIds = pageItems.map((item) => item.id)
-  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
-
-  function toggleSelectAll() {
-    if (allOnPageSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)))
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])))
-    }
-  }
-
-  function toggleOne(studentId) {
-    setSelectedIds((prev) =>
-      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId],
-    )
   }
 
   function handleRestore(student) {
@@ -142,12 +117,19 @@ export default function Students({ role, canManageUnassigned }) {
   }
 
   const trashTotal = trash.data?.total ?? 0
+  const activeColumns = [
+    { key: 'student', header: 'Sinh viên', width: isAdmin ? '36%' : '46%' },
+    { key: 'code', header: 'Mã sinh viên', width: isAdmin ? '18%' : '22%' },
+    { key: 'classroom', header: 'Lớp chính', width: isAdmin ? '18%' : '22%' },
+    ...(isAdmin ? [{ key: 'face', header: 'Hồ sơ khuôn mặt', width: '20%' }] : []),
+    { key: 'detail', header: '', align: 'right', width: '56px' },
+  ]
 
   return (
     <div className="cc-page">
       <PageHeader
         title="Sinh viên"
-        description="Quản lý hồ sơ sinh viên, lớp sinh hoạt chính, xóa linh hoạt theo phân quyền và khôi phục hồ sơ đã xóa."
+        description="Quản lý hồ sơ sinh viên, lớp sinh hoạt chính và theo dõi trạng thái hồ sơ khuôn mặt."
         actions={
           <>
             {(canManageUnassigned || selectedClass) && (
@@ -243,33 +225,12 @@ export default function Students({ role, canManageUnassigned }) {
           </FilterBar>
         </div>
 
-        {view === 'active' && selectedIds.length > 0 && (
-          <div className="cc-bulk-delete-bar" role="region" aria-label="Thao tác xóa hàng loạt">
-            <span className="cc-bulk-delete-count">
-              Đã chọn <strong>{selectedIds.length}</strong> sinh viên
-            </span>
-            <div className="cc-bulk-bar-actions">
-              <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
-                Bỏ chọn
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                leftIcon={Trash2}
-                onClick={() => setDialog({ type: 'bulk-delete', ids: [...selectedIds] })}
-              >
-                Xóa đã chọn ({selectedIds.length})
-              </Button>
-            </div>
-          </div>
-        )}
-
         {view === 'active' ? (
           <QueryState
             query={list}
             skeleton={
               <CardBody>
-                <SkeletonTable columns={isAdmin ? 6 : 5} rows={6} />
+                <SkeletonTable columns={isAdmin ? 5 : 4} rows={6} />
               </CardBody>
             }
           >
@@ -278,76 +239,37 @@ export default function Students({ role, canManageUnassigned }) {
                 {result.items.length ? (
                   <Table
                     label="Danh sách sinh viên"
-                    className="students-table"
-                    columns={[
-                      {
-                        key: 'select',
-                        header: (
-                          <input
-                            type="checkbox"
-                            className="cc-row-checkbox"
-                            aria-label="Chọn tất cả sinh viên trên trang"
-                            checked={allOnPageSelected}
-                            onChange={toggleSelectAll}
-                          />
-                        ),
-                      },
-                      'Sinh viên',
-                      'Mã sinh viên',
-                      'Lớp chính',
-                      ...(isAdmin ? ['Hồ sơ khuôn mặt'] : []),
-                      { key: 'actions', header: 'Thao tác', align: 'right' },
-                    ]}
+                    className="students-table students-table--clean"
+                    columns={activeColumns}
                   >
-                    {result.items.map((student) => {
-                      const checked = selectedIds.includes(student.id)
-                      return (
-                        <tr key={student.id} className={checked ? 'cc-row-selected' : undefined}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              className="cc-row-checkbox"
-                              aria-label={`Chọn sinh viên ${student.full_name}`}
-                              checked={checked}
-                              onChange={() => toggleOne(student.id)}
-                            />
-                          </td>
-                          <td>
-                            <StudentAvatar name={student.full_name} subtitle={student.email || undefined} size="sm" />
-                          </td>
-                          <td><strong>{student.student_code}</strong></td>
-                          <td>
-                            {student.classroom ? (
-                              <Badge tone="primary">{student.classroom.class_code}</Badge>
-                            ) : (
-                              <StatusBadge tone="warning" size="sm">Cần chọn lớp chính</StatusBadge>
-                            )}
-                          </td>
-                          {isAdmin && (
-                            <td>
-                              <FaceStatus status={student.face_status} />
-                            </td>
+                    {result.items.map((student) => (
+                      <tr key={student.id}>
+                        <td>
+                          <StudentAvatar name={student.full_name} subtitle={student.email || undefined} size="sm" />
+                        </td>
+                        <td><strong>{student.student_code}</strong></td>
+                        <td>
+                          {student.classroom ? (
+                            <Badge tone="primary">{student.classroom.class_code}</Badge>
+                          ) : (
+                            <StatusBadge tone="warning" size="sm">Cần chọn lớp chính</StatusBadge>
                           )}
-                          <td className="ds-align-right">
-                            <div className="cc-row-actions">
-                              <IconButton
-                                icon={Trash2}
-                                label={`Xóa sinh viên ${student.full_name}`}
-                                variant="danger"
-                                size="sm"
-                                onClick={() => setDialog({ type: 'delete', student })}
-                              />
-                              <IconButton
-                                icon={ChevronRight}
-                                label={`Xem hồ sơ ${student.full_name}`}
-                                size="sm"
-                                onClick={() => setDialog({ type: 'profile', id: student.id })}
-                              />
-                            </div>
+                        </td>
+                        {isAdmin && (
+                          <td>
+                            <FaceStatus status={student.face_status} />
                           </td>
-                        </tr>
-                      )
-                    })}
+                        )}
+                        <td className="ds-align-right cc-student-detail-cell">
+                          <IconButton
+                            icon={ChevronRight}
+                            label={`Xem hồ sơ ${student.full_name}`}
+                            size="sm"
+                            onClick={() => setDialog({ type: 'profile', id: student.id })}
+                          />
+                        </td>
+                      </tr>
+                    ))}
                   </Table>
                 ) : (
                   <EmptyState
@@ -501,26 +423,6 @@ export default function Students({ role, canManageUnassigned }) {
           onSuccess={(result) => finished(result?.message || 'Đã xóa hồ sơ sinh viên.')}
         >
           Xóa hồ sơ của <strong>{dialog.student.full_name}</strong> ({dialog.student.student_code})? Sinh viên sẽ được gỡ khỏi danh sách hoạt động và dừng nhận diện AI; lịch sử điểm danh trước đó vẫn được bảo toàn.
-        </DeleteConfirmation>
-      )}
-
-      {dialog?.type === 'bulk-delete' && (
-        <DeleteConfirmation
-          title={`Xóa ${dialog.ids.length} sinh viên đã chọn`}
-          label={`Xóa ${dialog.ids.length} sinh viên`}
-          onClose={() => setDialog(null)}
-          perform={() =>
-            api('/students/bulk-delete', {
-              method: 'POST',
-              body: {
-                student_ids: dialog.ids,
-                ...(validClassId && !isAdmin ? { class_id: validClassId } : {}),
-              },
-            })
-          }
-          onSuccess={(result) => finished(result?.message || `Đã xóa ${dialog.ids.length} hồ sơ sinh viên.`)}
-        >
-          Xác nhận xóa <strong>{dialog.ids.length}</strong> hồ sơ sinh viên đã chọn? Lịch sử điểm danh đã hoàn thành được giữ nguyên; các hồ sơ xóa mềm có thể khôi phục trong mục <strong>Hồ sơ đã xóa</strong>.
         </DeleteConfirmation>
       )}
 

@@ -39,14 +39,20 @@ class FaceResult(BaseModel):
     full_name: str | None
     similarity: float | None
     status: Literal["matched", "unknown"]
+    liveness: dict | None = None
 
 
 class FrameResult(BaseModel):
-    # Server-only fingerprints, never serialized or accepted from an API request.
+    # Server-only fingerprints & ephemeral liveness signals, never accepted from API input.
     _approval_fingerprints: dict | None = PrivateAttr(default=None)
     _class_id: int | None = PrivateAttr(default=None)
+    _liveness_signals: list = PrivateAttr(default_factory=list)
+    _liveness_patches: list = PrivateAttr(default_factory=list)
     frame_id: int = 1
     image_width: int
     image_height: int
     model_version: str
+    liveness_model_version: str | None = None
+    liveness_latency_ms: float | None = None
+    total_latency_ms: float | None = None
     faces: list[FaceResult]

@@ -1,4 +1,4 @@
-"""Fail-closed Railway configuration; never creates keys or imports laptop data."""
+﻿"""Fail-closed Railway configuration; never creates keys or imports laptop data."""
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -28,7 +28,7 @@ def validate_environment(env: Mapping[str, str]) -> ProductionConfig:
         raise RuntimeError("A symlink cannot be used as the production database.")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", env.get("FACE_DATA_KEY", "")):
         raise RuntimeError("Configure the existing FACE_DATA_KEY securely; no key is generated automatically.")
-    hostname = env.get("PUBLIC_HOSTNAME", env.get("RAILWAY_PUBLIC_DOMAIN", "")).strip().lower()
+    hostname = (env.get("PUBLIC_HOSTNAME") or env.get("RAILWAY_PUBLIC_DOMAIN") or "").strip().lower()
     if len(hostname) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):
         raise RuntimeError("Configure one exact production hostname, without scheme, port or wildcard.")
     frontend = Path(env.get("FRONTEND_DIST", "/app/frontend/dist")).resolve()
@@ -40,4 +40,6 @@ def validate_environment(env: Mapping[str, str]) -> ProductionConfig:
 def apply_environment(config: ProductionConfig):
     os.environ["DATABASE_PATH"] = str(config.database)
     os.environ["ADMIN_COOKIE_SECURE"] = "1"
-    os.environ["CORS_ORIGINS"] = "https://" + config.hostname
+    exact_origin = "https://" + config.hostname
+    os.environ["CORS_ORIGINS"] = exact_origin
+    os.environ["REMOTE_VISION_ALLOWED_ORIGINS"] = exact_origin

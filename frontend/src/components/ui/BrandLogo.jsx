@@ -13,7 +13,7 @@ export function AttendixMark({ size = 38, className = '', title }) {
       aria-label={title || undefined}
       aria-hidden={title ? undefined : true}
     >
-      <rect width="40" height="40" rx="10" fill="#6366F1" />
+      <rect width="40" height="40" rx="10" fill="var(--color-brand-mark, #142C49)" />
       <path
         d="M9.5 14.5V11.5C9.5 10.4 10.4 9.5 11.5 9.5H14.5"
         stroke="#FFFFFF"

@@ -16,6 +16,7 @@ import { useFocusMode } from './layout/index.js'
 import { BottomControlDock } from './attendance/BottomControlDock.jsx'
 import { CameraSourceSelector } from './attendance/CameraSourceSelector.jsx'
 import { CommandSessionHeader } from './attendance/CommandSessionHeader.jsx'
+import { LivenessShieldBar } from './attendance/LivenessShieldBar.jsx'
 import { LiveProgressBar } from './attendance/LiveProgressBar.jsx'
 import { LiveRosterSidebar } from './attendance/LiveRosterSidebar.jsx'
 import { RosterBottomSheet } from './attendance/RosterBottomSheet.jsx'
@@ -168,7 +169,7 @@ function Results({ session, offset, draft, setDraft, onUpdate, onUnlockAudio, on
 
         <CardBody className="edit-form">
           <Alert tone="info">
-            AI chỉ đưa ra gợi ý và chưa có kiểm chứng liveness. Giảng viên đối chiếu trực tiếp trước khi xác nhận; luôn có thể chọn điểm danh thủ công.
+            Hệ thống kết hợp nhận diện 3 frame và Hybrid Liveness Lite để giảm nguy cơ giả mạo ảnh/màn hình. Giảng viên luôn là người xác nhận cuối cùng và có thể đối chiếu thủ công khi cần.
           </Alert>
 
           <FilterBar
@@ -652,6 +653,63 @@ export default function LiveAttendance({
     control('start', next.direction, next.deviceId)
   }, [camera, control])
 
+  const [livenessConfig, setLivenessConfig] = useState(() => session.liveness || { enabled: true, mode: 'enforced', passive_enabled: true, active_enabled: true })
+  const [livenessBusy, setLivenessBusy] = useState(false)
+
+  useEffect(() => {
+    if (session.liveness) setLivenessConfig(session.liveness)
+  }, [session.liveness])
+
+  const handleChangeLivenessMode = useCallback(
+    async (nextMode) => {
+      if (livenessBusy || nextMode === livenessConfig.mode) return
+      setLivenessBusy(true)
+      try {
+        const updated = await api(`${endpoint}/liveness-mode`, {
+          method: 'PUT',
+          body: { mode: nextMode },
+        })
+        setLivenessConfig(updated)
+        toast.info(
+          nextMode === 'off'
+            ? 'Đã tắt Hybrid Liveness cho buổi học này.'
+            : nextMode === 'enforced'
+              ? 'Đã bật chế độ Liveness bắt buộc (chỉ đề xuất tự động khi Liveness đạt).'
+              : 'Đã bật chế độ Liveness hỗ trợ rà soát.',
+        )
+      } catch (failure) {
+        toast.error(failure.message || 'Không đổi được chế độ Liveness.')
+      } finally {
+        setLivenessBusy(false)
+      }
+    },
+    [endpoint, livenessBusy, livenessConfig.mode, toast],
+  )
+
+  const handleIssueLivenessChallenge = useCallback(
+    async (studentId = null, trackId = null) => {
+      if (livenessBusy) return
+      setLivenessBusy(true)
+      try {
+        const challenge = await api(`${endpoint}/liveness-challenge`, {
+          method: 'POST',
+          body: {
+            generation: session.generation,
+            camera_source: sourceType,
+            student_id: studentId,
+            track_id: trackId,
+          },
+        })
+        toast.info(`Đã phát thử thách chủ động: ${challenge.prompt} (${challenge.expires_in_seconds}s).`)
+      } catch (failure) {
+        toast.error(failure.message || 'Không tạo được thử thách xác minh chủ động.')
+      } finally {
+        setLivenessBusy(false)
+      }
+    },
+    [endpoint, livenessBusy, session.generation, sourceType, toast],
+  )
+
   const active = ['ready', 'running', 'paused'].includes(session.state)
   const partition = useMemo(() => partitionRoster(session.participants), [session.participants])
   const sessionStartLabel = useMemo(
@@ -695,6 +753,16 @@ export default function LiveAttendance({
               remote.disconnect()
               setSourceType('local')
             }}
+          />
+
+          <LivenessShieldBar
+            livenessConfig={livenessConfig}
+            frameResult={camera.result}
+            sessionState={session.state}
+            busy={busy || livenessBusy}
+            onChangeMode={handleChangeLivenessMode}
+            onIssueChallenge={() => handleIssueLivenessChallenge()}
+            onJumpToConfirm={handleJumpToConfirm}
           />
 
           <SmartCameraWorkspace

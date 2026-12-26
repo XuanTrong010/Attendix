@@ -1,90 +1,202 @@
 /* ==========================================================================
-   Attendix Design System — Obsidian Theme Centralized Design Tokens
-   Visual direction: Premium Dark AI SaaS (Graphite Black + Indigo Accent)
+   Attendix Design System — Dual Theme Centralized Design Tokens
+   - Light Mode (Default): Academic Navy (University Portal / EdTech)
+   - Dark Mode: Obsidian Dark (Premium Dark AI SaaS — Graphite + Indigo)
    ========================================================================== */
 
 @theme {
   /* Typography */
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Brand & Interactive Accent (Indigo on Obsidian) */
-  --color-primary: #818CF8;
-  --color-primary-hover: #A5B4FC;
-  --color-primary-active: #6366F1;
-  --color-primary-soft: #292B42;
-  --color-primary-light: #292B42;
-  --color-primary-border: #434670;
-  --color-primary-foreground: #101114;
+  /* Default Tailwind theme tokens map dynamically via CSS custom properties below */
+  --color-primary: #142C49;
+  --color-accent: #315D8D;
+  --color-primary-hover: #244B78;
+  --color-primary-active: #0F233B;
+  --color-primary-soft: #E5EDF8;
+  --color-primary-light: #E5EDF8;
+  --color-primary-border: #B8CDE8;
+  --color-primary-foreground: #FFFFFF;
 
-  /* Obsidian Surfaces & Navigation */
-  --color-bg: #101114;
-  --color-sidebar: #151619;
-  --color-header: #151619;
-  --color-sidebar-hover: #24262C;
-  --color-sidebar-border: #303239;
-  --color-sidebar-text: #A1A1AA;
-  --color-sidebar-muted: #85858F;
+  --color-bg: #F1F5F9;
+  --color-sidebar: #FFFFFF;
+  --color-header: #142C49;
+  --color-sidebar-hover: #F1F5F9;
+  --color-sidebar-border: #D9E2EC;
+  --color-sidebar-text: #334155;
+  --color-sidebar-muted: #64748B;
 
-  --color-surface: #1C1E23;
-  --color-surface-elevated: #24262C;
-  --color-surface-hover: #272930;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #F8FAFC;
+  --color-surface-hover: #EEF2F6;
   --color-camera-bg: #090D14;
-  --color-muted: #24262C;
+  --color-muted: #F1F5F9;
 
-  /* Borders */
-  --color-border: #303239;
-  --color-border-hover: #454750;
-  --color-border-strong: #454750;
+  --color-border: #D9E2EC;
+  --color-border-hover: #BCCCDC;
+  --color-border-strong: #BCCCDC;
 
-  /* Typography Colors */
-  --color-text-primary: #F4F4F5;
-  --color-text-secondary: #A1A1AA;
-  --color-text-muted: #85858F;
-  --color-text-muted-strong: #A1A1AA;
-  --color-text-disabled: #62626C;
-  --color-text-inverse: #F4F4F5;
+  --color-text-primary: #142C49;
+  --color-text-secondary: #64748B;
+  --color-text-muted: #64748B;
+  --color-text-muted-strong: #475569;
+  --color-text-disabled: #94A3B8;
+  --color-text-inverse: #FFFFFF;
 
-  /* Semantic Status Colors (High-Contrast Dark Surfaces) */
-  --color-success: #4ADE80;
-  --color-success-hover: #86EFAC;
-  --color-success-bg: #153326;
-  --color-success-border: #22543D;
-  --color-success-text: #4ADE80;
+  --color-success: #15803D;
+  --color-success-hover: #166534;
+  --color-success-bg: #DCFCE7;
+  --color-success-border: #86EFAC;
+  --color-success-text: #15803D;
 
-  --color-warning: #FBBF24;
-  --color-warning-hover: #FCD34D;
-  --color-warning-bg: #382D19;
-  --color-warning-border: #5C4820;
-  --color-warning-text: #FBBF24;
+  --color-warning: #B45309;
+  --color-warning-hover: #92400E;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #FCD34D;
+  --color-warning-text: #B45309;
 
-  --color-danger: #F87171;
-  --color-danger-hover: #FCA5A5;
-  --color-danger-bg: #391F26;
-  --color-danger-border: #63303C;
-  --color-danger-text: #F87171;
+  --color-danger: #DC2626;
+  --color-danger-hover: #B91C1C;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-border: #FCA5A5;
+  --color-danger-text: #DC2626;
 
-  --color-info: #38BDF8;
-  --color-info-bg: #163244;
-  --color-info-border: #23506B;
-  --color-info-text: #38BDF8;
+  --color-info: #0369A1;
+  --color-info-bg: #E0F2FE;
+  --color-info-border: #7DD3FC;
+  --color-info-text: #0369A1;
 
-  /* Radii */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-full: 9999px;
 
-  /* Legacy theme aliases (preserved for non-breaking compatibility) */
-  --color-brand: #818CF8;
-  --color-ink: #F4F4F5;
-  --color-canvas: #101114;
-  --color-line: #303239;
+  --color-brand: #142C49;
+  --color-ink: #142C49;
+  --color-canvas: #F1F5F9;
+  --color-line: #D9E2EC;
   --radius-card: 10px;
   --spacing: 0.25rem;
 }
 
-:root {
-  color-scheme: dark;
+/* ==========================================================================
+   LIGHT MODE (DEFAULT) — ACADEMIC NAVY
+   ========================================================================== */
+:root,
+:root[data-theme="academic-navy"],
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core Academic Navy Palette */
+  --color-bg: #F1F5F9;
+  --color-sidebar: #FFFFFF;
+  --color-header: #142C49;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #F8FAFC;
+  --color-surface-hover: #EEF2F6;
+  --color-muted: #F1F5F9;
+  --color-camera-bg: #090D14;
+
+  /* Sidebar & Header Surfaces */
+  --color-sidebar-title: #142C49;
+  --color-sidebar-text: #334155;
+  --color-sidebar-muted: #64748B;
+  --color-sidebar-hover: #F1F5F9;
+  --color-sidebar-border: #D9E2EC;
+
+  --color-header-text: #FFFFFF;
+  --color-header-muted: #CBD5E1;
+  --color-header-border: #1E3A5F;
+  --color-header-hover: rgba(255, 255, 255, 0.12);
+  --color-header-trigger-bg: rgba(255, 255, 255, 0.1);
+  --color-header-trigger-border: rgba(255, 255, 255, 0.22);
+
+  /* Auth Split Panel (University Portal — Academic Navy Light) */
+  --color-auth-bg: linear-gradient(180deg, #F8FAFC 0%, #EEF4FB 100%);
+  --color-auth-bg-solid: #F8FAFC;
+  --color-auth-text: #142C49;
+  --color-auth-muted: #64748B;
+  --color-auth-card: #FFFFFF;
+  --color-auth-tile: #F8FAFC;
+  --color-auth-border: #D9E2EC;
+  --color-auth-icon-bg: #EAF1F8;
+  --color-auth-icon-fg: #315D8D;
+
+  /* Brand & Interactive */
+  --color-primary: #142C49;
+  --color-accent: #315D8D;
+  --color-primary-hover: #244B78;
+  --color-primary-active: #0F233B;
+  --color-primary-soft: #E5EDF8;
+  --color-primary-light: #E5EDF8;
+  --color-primary-border: #B8CDE8;
+  --color-primary-foreground: #FFFFFF;
+  --color-brand-mark: #142C49;
+  --color-brand-mark-on-header: #315D8D;
+
+  /* Borders */
+  --color-border: #D9E2EC;
+  --color-border-hover: #BCCCDC;
+  --color-border-strong: #BCCCDC;
+
+  /* Typography Colors */
+  --color-text-primary: #142C49;
+  --color-text-secondary: #64748B;
+  --color-text-muted: #64748B;
+  --color-text-muted-strong: #475569;
+  --color-text-disabled: #94A3B8;
+  --color-text-inverse: #FFFFFF;
+
+  /* Semantic Status Colors (WCAG AA on Light Surfaces) */
+  --color-success: #15803D;
+  --color-success-hover: #166534;
+  --color-success-bg: #DCFCE7;
+  --color-success-border: #86EFAC;
+  --color-success-text: #15803D;
+
+  --color-warning: #B45309;
+  --color-warning-hover: #92400E;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #FCD34D;
+  --color-warning-text: #B45309;
+
+  --color-danger: #DC2626;
+  --color-danger-hover: #B91C1C;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-border: #FCA5A5;
+  --color-danger-text: #DC2626;
+
+  --color-info: #0369A1;
+  --color-info-bg: #E0F2FE;
+  --color-info-border: #7DD3FC;
+  --color-info-text: #0369A1;
+
+  /* Charts & Tooltips */
+  --chart-primary: #315D8D;
+  --chart-primary-hover: #142C49;
+  --chart-slot-highlight: rgba(49, 93, 141, 0.08);
+  --chart-track: #E2E8F0;
+  --color-tooltip-bg: #FFFFFF;
+  --color-tooltip-border: #BCCCDC;
+  --color-tooltip-shadow: 0 8px 24px rgb(20 44 73 / 14%);
+
+  /* Short Semantic Aliases (Global Theme Contract) */
+  --background: var(--color-bg);
+  --surface: var(--color-surface);
+  --surface-elevated: var(--color-surface-elevated);
+  --sidebar: var(--color-sidebar);
+  --header: var(--color-header);
+  --border: var(--color-border);
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-soft: var(--color-primary-soft);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --success: var(--color-success);
+  --warning: var(--color-warning);
+  --danger: var(--color-danger);
+  --info: var(--color-info);
+  --camera-background: var(--color-camera-bg);
 
   /* Typography Scale */
   --font-family-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -135,21 +247,22 @@
   --border-width-thin: 1px;
   --border-width-medium: 2px;
 
-  /* Subtle Dark Shadows (minimal, no heavy glow) */
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 28%);
-  --shadow-sm: 0 2px 6px rgb(0 0 0 / 32%);
-  --shadow-md: 0 6px 18px rgb(0 0 0 / 42%);
-  --shadow-lg: 0 16px 36px rgb(0 0 0 / 56%);
+  /* Subtle Academic Light Shadows */
+  --shadow-xs: 0 1px 2px rgb(20 44 73 / 5%);
+  --shadow-sm: 0 2px 6px rgb(20 44 73 / 7%);
+  --shadow-md: 0 6px 18px rgb(20 44 73 / 10%);
+  --shadow-lg: 0 14px 32px rgb(20 44 73 / 14%);
+  --shadow-bottom-nav: 0 -2px 10px rgb(20 44 73 / 8%);
 
   /* Interactive & Selection */
-  --focus-ring-color: #818CF8;
+  --focus-ring-color: #315D8D;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --focus-ring-shadow: 0 0 0 3px rgb(129 140 248 / 28%);
+  --focus-ring-shadow: 0 0 0 3px rgb(49 93 141 / 24%);
   --focus-ring: var(--focus-ring-color);
-  --color-selection-bg: #292B42;
-  --color-selection-fg: #F4F4F5;
-  --color-overlay: rgba(0, 0, 0, 0.65);
+  --color-selection-bg: #E5EDF8;
+  --color-selection-fg: #142C49;
+  --color-overlay: rgba(15, 23, 42, 0.45);
 
   /* Z-index Scale */
   --z-base: 0;
@@ -181,8 +294,117 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --card-shadow: none;
 
-  /* Legacy alias */
+  /* Legacy aliases */
+  --color-brand: var(--color-primary);
+  --color-ink: var(--color-text-primary);
+  --color-canvas: var(--color-bg);
+  --color-line: var(--color-border);
   --color-muted-text: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   DARK MODE — OBSIDIAN DARK (Preserved 100% — Graphite Black + Indigo)
+   ========================================================================== */
+:root[data-theme="obsidian"],
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #101114;
+  --color-sidebar: #151619;
+  --color-header: #151619;
+  --color-surface: #1C1E23;
+  --color-surface-elevated: #24262C;
+  --color-surface-hover: #272930;
+  --color-muted: #24262C;
+  --color-camera-bg: #090D14;
+
+  --color-sidebar-title: #F4F4F5;
+  --color-sidebar-text: #A1A1AA;
+  --color-sidebar-muted: #85858F;
+  --color-sidebar-hover: #24262C;
+  --color-sidebar-border: #303239;
+
+  --color-header-text: #F4F4F5;
+  --color-header-muted: #A1A1AA;
+  --color-header-border: #303239;
+  --color-header-hover: #24262C;
+  --color-header-trigger-bg: #1C1E23;
+  --color-header-trigger-border: #303239;
+
+  --color-auth-bg: #101114;
+  --color-auth-bg-solid: #101114;
+  --color-auth-text: #F4F4F5;
+  --color-auth-muted: #A1A1AA;
+  --color-auth-card: #1C1E23;
+  --color-auth-tile: #24262C;
+  --color-auth-border: #303239;
+  --color-auth-icon-bg: #1C1E23;
+  --color-auth-icon-fg: #818CF8;
+
+  --color-primary: #818CF8;
+  --color-accent: #818CF8;
+  --color-primary-hover: #A5B4FC;
+  --color-primary-active: #6366F1;
+  --color-primary-soft: #292B42;
+  --color-primary-light: #292B42;
+  --color-primary-border: #434670;
+  --color-primary-foreground: #101114;
+  --color-brand-mark: #6366F1;
+  --color-brand-mark-on-header: #6366F1;
+
+  --color-border: #303239;
+  --color-border-hover: #454750;
+  --color-border-strong: #454750;
+
+  --color-text-primary: #F4F4F5;
+  --color-text-secondary: #A1A1AA;
+  --color-text-muted: #85858F;
+  --color-text-muted-strong: #A1A1AA;
+  --color-text-disabled: #62626C;
+  --color-text-inverse: #F4F4F5;
+
+  --color-success: #4ADE80;
+  --color-success-hover: #86EFAC;
+  --color-success-bg: #153326;
+  --color-success-border: #22543D;
+  --color-success-text: #4ADE80;
+
+  --color-warning: #FBBF24;
+  --color-warning-hover: #FCD34D;
+  --color-warning-bg: #382D19;
+  --color-warning-border: #5C4820;
+  --color-warning-text: #FBBF24;
+
+  --color-danger: #F87171;
+  --color-danger-hover: #FCA5A5;
+  --color-danger-bg: #391F26;
+  --color-danger-border: #63303C;
+  --color-danger-text: #F87171;
+
+  --color-info: #38BDF8;
+  --color-info-bg: #163244;
+  --color-info-border: #23506B;
+  --color-info-text: #38BDF8;
+
+  --chart-primary: #818CF8;
+  --chart-primary-hover: #A5B4FC;
+  --chart-slot-highlight: rgba(129, 140, 248, 0.08);
+  --chart-track: #24262C;
+  --color-tooltip-bg: rgba(16, 17, 20, 0.96);
+  --color-tooltip-border: #454750;
+  --color-tooltip-shadow: 0 8px 24px rgba(0, 0, 0, 0.44);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 28%);
+  --shadow-sm: 0 2px 6px rgb(0 0 0 / 32%);
+  --shadow-md: 0 6px 18px rgb(0 0 0 / 42%);
+  --shadow-lg: 0 16px 36px rgb(0 0 0 / 56%);
+  --shadow-bottom-nav: 0 -4px 16px rgba(0, 0, 0, 0.35);
+
+  --focus-ring-color: #818CF8;
+  --focus-ring-shadow: 0 0 0 3px rgb(129 140 248 / 28%);
+  --color-selection-bg: #292B42;
+  --color-selection-fg: #F4F4F5;
+  --color-overlay: rgba(0, 0, 0, 0.65);
 }
 
 ::selection {
@@ -194,11 +416,16 @@ html,
 body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
-  scrollbar-color: var(--color-border) transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
+  transition:
+    background-color var(--duration-normal) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  :root[data-theme="obsidian"],
+  :root[data-theme="dark"] {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
     --duration-slow: 0ms;

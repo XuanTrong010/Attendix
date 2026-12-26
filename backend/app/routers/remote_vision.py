@@ -299,6 +299,7 @@ async def remote_vision_ws(websocket: WebSocket):
                 actor=actor,
             )
             pairing_status = pairing.status
+            attendance_session_id = pairing.attendance_session_id
             device_label = pairing.device_label
             device_category = pairing.device_category
             active_facing = pairing.active_camera_facing
@@ -310,6 +311,11 @@ async def remote_vision_ws(websocket: WebSocket):
         })
         await RemoteVisionHub._safe_close(websocket, code=4401, reason=exc.code)
         return
+
+    # Reset server Liveness tracks whenever a Remote Camera sender connects/reconnects
+    if role == "sender":
+        from ..services.liveness import liveness_store
+        liveness_store.reset_session(attendance_session_id)
 
     hub: RemoteVisionHub = websocket.app.state.remote_vision_hub
     peer = PeerConnection(
@@ -363,6 +369,9 @@ async def remote_vision_ws(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
+        if role == "sender":
+            from ..services.liveness import liveness_store
+            liveness_store.reset_session(attendance_session_id)
         other = await hub.unregister(peer)
         # If the pairing is still active (not terminal), transition to reconnecting and notify peer
         with SessionLocal() as db:

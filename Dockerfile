@@ -11,6 +11,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     FRONTEND_DIST=/app/frontend/dist \
     FACE_DETECTOR_PATH=/app/ai_engine/models/face_detection_yunet_2023mar.onnx \
     FACE_RECOGNIZER_PATH=/app/ai_engine/models/face_recognition_sface_2021dec.onnx \
+    FACE_PAD_V2_PATH=/app/ai_engine/models/MiniFASNetV2.onnx \
+    FACE_PAD_V1SE_PATH=/app/ai_engine/models/MiniFASNetV1SE.onnx \
     ADMIN_COOKIE_SECURE=1 AI_CPU_THREADS=1 \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 WORKDIR /app

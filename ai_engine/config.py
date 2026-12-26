@@ -22,6 +22,8 @@ EMBEDDING_SIZE = 128
 DEFAULT_MODEL_DIR = Path(__file__).resolve().parent / "models"
 DEFAULT_DETECTOR_FILENAME = "face_detection_yunet_2023mar.onnx"
 DEFAULT_RECOGNIZER_FILENAME = "face_recognition_sface_2021dec.onnx"
+DEFAULT_PAD_V2_FILENAME = "MiniFASNetV2.onnx"
+DEFAULT_PAD_V1SE_FILENAME = "MiniFASNetV1SE.onnx"
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +122,23 @@ def resolve_model_paths(
         # Prefer the directory the detector came from, then the full search path.
         recognizer = _search((detector.parent, *searched), DEFAULT_RECOGNIZER_FILENAME)
     return detector, recognizer
+
+
+def resolve_pad_model_paths(
+    pad_v2_path: str | os.PathLike[str] | None = None,
+    pad_v1se_path: str | os.PathLike[str] | None = None,
+) -> tuple[Path, Path]:
+    """Resolve MiniFASNetV2 (scale 2.7) and MiniFASNetV1SE (scale 4.0) ONNX paths."""
+    env_v2 = os.environ.get("FACE_PAD_V2_PATH", "").strip()
+    env_v1se = os.environ.get("FACE_PAD_V1SE_PATH", "").strip()
+    searched = _fallback_model_dirs()
+    v2 = Path(pad_v2_path) if pad_v2_path else (Path(env_v2) if env_v2 else _search(searched, DEFAULT_PAD_V2_FILENAME))
+    v1se = (
+        Path(pad_v1se_path)
+        if pad_v1se_path
+        else (Path(env_v1se) if env_v1se else _search((v2.parent, *searched), DEFAULT_PAD_V1SE_FILENAME))
+    )
+    return v2, v1se
 
 
 def _search(directories: tuple[Path, ...], filename: str) -> Path:

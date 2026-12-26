@@ -101,24 +101,33 @@ export const SmartCameraWorkspace = memo(function SmartCameraWorkspace({
     const canvas = overlayRef.current
     if (!box || !canvas) return
 
-    const styles = getComputedStyle(document.documentElement)
+    // Camera viewport is always dark (#090D14) in both Academic Navy and Obsidian themes,
+    // so bounding boxes and overlay labels always use high-contrast luminous colors.
     const palette = {
       success: {
-        stroke: styles.getPropertyValue('--color-success').trim() || '#4ADE80',
-        tint: 'rgba(74, 222, 128, 0.08)',
+        stroke: '#4ADE80',
+        tint: 'rgba(74, 222, 128, 0.10)',
       },
       info: {
-        stroke: styles.getPropertyValue('--color-info').trim() || '#38BDF8',
-        tint: 'rgba(56, 189, 248, 0.08)',
+        stroke: '#38BDF8',
+        tint: 'rgba(56, 189, 248, 0.10)',
       },
       warning: {
-        stroke: styles.getPropertyValue('--color-warning').trim() || '#FBBF24',
-        tint: 'rgba(251, 191, 36, 0.07)',
+        stroke: '#FBBF24',
+        tint: 'rgba(251, 191, 36, 0.09)',
+      },
+      danger: {
+        stroke: '#F87171',
+        tint: 'rgba(248, 113, 113, 0.12)',
+      },
+      neutral: {
+        stroke: '#94A3B8',
+        tint: 'rgba(148, 163, 184, 0.08)',
       },
     }
-    const pillBg = 'rgba(21, 22, 25, 0.88)'
-    const pillText = styles.getPropertyValue('--color-text-primary').trim() || '#F4F4F5'
-    const pillSub = styles.getPropertyValue('--color-text-secondary').trim() || '#A1A1AA'
+    const pillBg = 'rgba(9, 13, 20, 0.88)'
+    const pillText = '#F4F4F5'
+    const pillSub = '#CBD5E1'
 
     function render() {
       const width = box.clientWidth
@@ -143,9 +152,33 @@ export const SmartCameraWorkspace = memo(function SmartCameraWorkspace({
           mirrored,
         )
         const meta = classifyFaceOverlay(face, participantById)
-        const colors = palette[meta.tone] ?? palette.warning
+        const lv = face.liveness
+        let boxTone = meta.tone
+        let secondaryLine = meta.statusText
+        if (lv && lv.status) {
+          if (lv.status === 'SUSPECTED_SPOOF') {
+            boxTone = 'danger'
+            secondaryLine = 'Nghi ngờ giả mạo — cần xác minh trực tiếp'
+          } else if (lv.status === 'LIVE_VERIFIED') {
+            boxTone = face.status === 'matched' ? 'success' : 'neutral'
+            secondaryLine = face.status === 'matched'
+              ? `${meta.statusText} · Đã xác minh Liveness`
+              : 'Đã xác minh Liveness · Chưa khớp danh tính'
+          } else if (lv.status === 'CHALLENGE_REQUIRED') {
+            boxTone = 'warning'
+            secondaryLine = lv.challenge?.prompt
+              ? `Thử thách: ${lv.challenge.prompt}`
+              : 'Cần thực hiện thử thách xác minh'
+          } else if (lv.status === 'CHECKING' || lv.status === 'INCONCLUSIVE') {
+            boxTone = 'warning'
+            secondaryLine = lv.guidance || 'Đang xác minh Liveness'
+          } else {
+            boxTone = 'neutral'
+            secondaryLine = lv.guidance || 'Chưa xác định Liveness'
+          }
+        }
+        const colors = palette[boxTone] ?? palette.warning
         const primaryLine = meta.checked ? `✓ ${meta.title}` : meta.title
-        const secondaryLine = meta.statusText
 
         context.font = '600 12px "Be Vietnam Pro", system-ui, sans-serif'
         const primaryWidth = context.measureText(primaryLine).width

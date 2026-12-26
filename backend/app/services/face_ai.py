@@ -211,6 +211,8 @@ def safe_result(result, engine, identities, threshold, frame_id=1):
                 or min(width, height) < 1 or width * height > MAX_IMAGE_PIXELS):
             raise ValueError
         faces = []
+        raw_signals = []
+        raw_patches = []
         for face in result["faces"]:
             box = face["bbox"]
             x, y, w, h = (box[name] for name in ("x", "y", "width", "height"))
@@ -231,12 +233,26 @@ def safe_result(result, engine, identities, threshold, frame_id=1):
                 similarity=similarity if match or face["status"] == "unknown" else None,
                 status="matched" if match else "unknown",
             ))
-        return FrameResult(frame_id=frame_id, image_width=width, image_height=height, model_version=engine.model_version, faces=faces)
+            raw_signals.append(face.get("liveness_signals"))
+            raw_patches.append(face.get("_liveness_patch"))
+        frame_res = FrameResult(
+            frame_id=frame_id,
+            image_width=width,
+            image_height=height,
+            model_version=engine.model_version,
+            liveness_model_version=result.get("liveness_model_version"),
+            liveness_latency_ms=result.get("liveness_latency_ms"),
+            total_latency_ms=result.get("total_latency_ms"),
+            faces=faces,
+        )
+        frame_res._liveness_signals = raw_signals
+        frame_res._liveness_patches = raw_patches
+        return frame_res
     except (TypeError, KeyError, ValueError, AttributeError):
         raise ProcessingError("INFERENCE_FAILED") from None
 
 
-def recognize(db, class_id, data, cipher, runtime, *, frame_id=1, roster=None):
+def recognize(db, class_id, data, cipher, runtime, *, frame_id=1, roster=None, include_liveness=False, passive_liveness=True):
     require_entity(db, Class, class_id)
     try:
         threshold = float(settings.face_threshold)
@@ -255,8 +271,13 @@ def recognize(db, class_id, data, cipher, runtime, *, frame_id=1, roster=None):
             candidates.append({"student_id": row.id, "model_version": engine.model_version, "embedding": vector})
     db.commit()
     try:
-        result = engine.recognize_frame({"frame_id": frame_id, "mime_type": "image/jpeg", "data": data},
-                                        candidates, threshold=threshold)
+        result = engine.recognize_frame(
+            {"frame_id": frame_id, "mime_type": "image/jpeg", "data": data},
+            candidates,
+            threshold=threshold,
+            include_liveness=include_liveness,
+            passive_liveness=passive_liveness,
+        )
     except Exception as exc:
         raise failure_from_engine(exc) from None
     # Re-check identities after inference in case a student moved class or revoked registration.

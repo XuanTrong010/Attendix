@@ -66,6 +66,10 @@ class Settings:
     remote_vision_turn_ttl_seconds: int = 600
     remote_vision_cf_turn_key_id: str = ""
     remote_vision_cf_turn_api_token: str = field(default="", repr=False)
+    liveness_enabled: bool = True
+    liveness_mode: str = "enforced"
+    passive_liveness_enabled: bool = True
+    active_liveness_enabled: bool = True
 
     @property
     def face_image_dir(self) -> Path:
@@ -117,7 +121,32 @@ settings = Settings(
         or os.getenv("CLOUDFLARE_TURN_API_TOKEN")
         or ""
     ).strip(),
+    liveness_enabled=_parse_bool(os.getenv("LIVENESS_ENABLED"), default=True),
+    liveness_mode=(
+        os.getenv("LIVENESS_MODE", "enforced").strip().lower()
+        if os.getenv("LIVENESS_MODE", "enforced").strip().lower() in {"off", "advisory", "enforced"}
+        else "enforced"
+    ),
+    passive_liveness_enabled=_parse_bool(os.getenv("PASSIVE_LIVENESS_ENABLED"), default=True),
+    active_liveness_enabled=_parse_bool(os.getenv("ACTIVE_LIVENESS_ENABLED"), default=True),
 )
+
+
+def liveness_settings() -> dict:
+    """Resolve current Hybrid Liveness feature flags with runtime env override support."""
+    enabled = _parse_bool(os.getenv("LIVENESS_ENABLED"), default=settings.liveness_enabled)
+    raw_mode = os.getenv("LIVENESS_MODE", settings.liveness_mode).strip().lower()
+    mode = raw_mode if raw_mode in {"off", "advisory", "enforced"} else "enforced"
+    if not enabled:
+        mode = "off"
+    passive_enabled = _parse_bool(os.getenv("PASSIVE_LIVENESS_ENABLED"), default=settings.passive_liveness_enabled)
+    active_enabled = _parse_bool(os.getenv("ACTIVE_LIVENESS_ENABLED"), default=settings.active_liveness_enabled)
+    return {
+        "enabled": enabled,
+        "mode": mode,
+        "passive_enabled": passive_enabled and enabled,
+        "active_enabled": active_enabled and enabled,
+    }
 
 
 def remote_vision_settings() -> dict:

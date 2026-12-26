@@ -1,5 +1,58 @@
 # Changelog — Attendix (trước đây là CampusCheck)
 
+## [3.0.1] — 2026-12-14 (Attendix — Strict Liveness V2 & Anti-Spoofing Hotfix)
+- **Khắc phục triệt để lỗi ảnh chụp sẵn vẫn được tự động điểm danh:**
+  - **Mô hình Passive Anti-Spoofing thực tế (`ai_engine/liveness.py`, `ai_engine/pipeline.py`, `ai_engine/fetch_models.py`, `ai_engine/config.py`, `Dockerfile`):** Tích hợp bộ đôi ONNX `MiniFASNetV2.onnx` (scale `2.7x`, 1,74 MB) và `MiniFASNetV1SE.onnx` (scale `4.0x`, 1,74 MB, Minivision `Silent-Face-Anti-Spoofing`, giấy phép **Apache-2.0**) chạy thuần CPU qua `cv2.dnn.readNetFromONNX` (nạp singleton 1 lần trong `FaceEngine`, xác thực SHA256 khi build Docker, Peak RAM `144,8 MB`, độ trễ `27,95 ms`/khuôn mặt).
+  - **Cổng kiểm tra Fail-Closed phía Backend (`backend/app/config.py`, `backend/app/services/liveness.py`, `backend/app/services/attendance.py`, `backend/app/routers/attendance.py`, `backend/app/routers/remote_vision.py`, `backend/app/routers/health.py`, `backend/app/routers/face_ai.py`):**
+    - Đổi mặc định `LIVENESS_MODE=enforced` (bắt buộc xác minh Liveness phía máy chủ).
+    - Loại bỏ hoàn toàn lỗ hổng rung tay cầm ảnh (`temporal_mad >= 0.9` không còn đủ để vượt qua Liveness): yêu cầu `MiniFASNet` `real_prob >= 0.70` liên tiếp 3 khung hình (trung bình `>= 0.75`) + động học phi cứng tự nhiên, hoặc hoàn thành thử thách chủ động dùng 1 lần phía server.
+    - Mở rộng máy trạng thái 7 trạng thái (`UNVERIFIED`, `CHECKING`, `CHALLENGE_REQUIRED`, `LIVE_VERIFIED`, `SUSPECTED_SPOOF`, `INCONCLUSIVE`, `EXPIRED`), bổ sung TTL `12s` cho `LIVE_VERIFIED`, chống lặp khung hình (`duplicate_frame_replay`), chống phát lại `frame_id`, tự reset khi Remote Camera reconnect hoặc chuyển nguồn camera.
+    - Cấp chứng thực nội bộ `LivenessVerificationProof` ngay trong `service.apply_frame`: chặn tuyệt đối ảnh giả/thiếu chứng thực/lỗi model (fail-closed), đồng thời xóa ngay `participant.hits` chưa xác nhận nếu phát hiện dấu hiệu giả mạo.
+  - **Giao diện Điểm danh & FrameTest (`LivenessShieldBar.jsx`, `SmartCameraWorkspace.jsx`, `live-attendance.jsx`, `FrameTest.jsx`, `liveness.js`):** Hiển thị đúng 4 nhóm màu khung (Xanh lá / Vàng / Đỏ / Xám), thông báo `"Nghi ngờ giả mạo khuôn mặt — cần xác minh trực tiếp."`, tách bạch kết quả Nhận diện danh tính và Passive PAD (MiniFASNet) trong FrameTest.
+
+## [3.0.0] — 2026-12-14 (Attendix — Hybrid Liveness Detection V1 & Face Anti-Spoofing)
+- **Hệ thống Hybrid Liveness Detection Lite chạy thuần CPU (tái sử dụng YuNet 5-landmark + OpenCV/NumPy, không cài thêm AI runtime nặng — Peak RAM 158,8 MB < 512 MB Railway Free Plan, độ trễ 2,94 ms/khuôn mặt):**
+  - **AI Engine (`ai_engine/liveness.py`, `ai_engine/pipeline.py`):**
+    - Đánh giá chất lượng khuôn mặt 6 tiêu chí (kích thước, độ sáng, độ nét Laplacian, góc đầu, che khuất/cắt viền, độ ổn định) kèm hướng dẫn tiếng Việt cụ thể; không bao giờ gán `SUSPECTED_SPOOF` chỉ vì ánh sáng yếu, ảnh mờ hay đeo kính.
+    - Phát hiện chớp mắt (`compute_ear` + theo dõi độ mở mắt thích nghi theo từng track hỗ trợ người đeo kính) và ước lượng góc đầu 3 chiều (`Yaw`, `Pitch`, `Roll`, `frontal` / `turn_left` / `turn_right` / `nod_down`).
+    - Passive Anti-Spoofing đa tín hiệu (`attendix-pad-lite-v1`): 2D FFT vân màn hình/moiré, phương sai sắc độ YCrCb, mật độ vi kết cấu, phản chiếu chói bề mặt màn hình, và kiểm tra khung hình tĩnh/lặp lại liên tiếp (RAM-only, không lưu ảnh).
+    - Bảo toàn 100% SFace 128-D embedding, ngưỡng cosine `0.363` và cơ chế 3 frame khớp.
+  - **Backend Hybrid Liveness, Multi-Face & Security Audit (`services/liveness.py`, `routers/attendance.py`, `routers/face_ai.py`, `models.py`, `config.py`, `.env.example`):**
+    - Máy trạng thái 6 trạng thái (`UNVERIFIED`, `CHECKING`, `LIVE_VERIFIED`, `SUSPECTED_SPOOF`, `INCONCLUSIVE`, `EXPIRED`) quản lý độc lập theo từng Track ID, tự reset khi khuôn mặt cắt nhau/đổi danh tính, đổi nguồn camera (`local` ↔ `remote`), tạm dừng hoặc kết thúc buổi.
+    - Thử thách Active Liveness kiểm chứng phía server (`blink`, `turn_left`, `turn_right`, `nod`, TTL `25s`, dùng một lần trên frame mới), xác minh thủ công có kiểm toán tách biệt trong bảng additive `liveness_audit_events` (không bao giờ lưu video/frame/landmark, không ghi giả là AI `LIVE_VERIFIED`).
+    - Feature flags `LIVENESS_ENABLED=true`, `LIVENESS_MODE=advisory` (mặc định an toàn trên production), `PASSIVE_LIVENESS_ENABLED=true`, `ACTIVE_LIVENESS_ENABLED=true`.
+  - **Frontend Security Shield & Trung tâm kiểm thử (`LivenessShieldBar.jsx`, `SmartCameraWorkspace.jsx`, `live-attendance.jsx`, `live-camera.js`, `FrameTest.jsx`, `liveness.js`, `pages.css`):**
+    - Thanh `Security Shield · Hybrid Liveness` ngay trong AI Command Center (chuyển chế độ `Tắt` / `Hỗ trợ rà soát` / `Bắt buộc`, phát thử thách chủ động, cảnh báo rà soát không quy chụp gian lận), đồng bộ cả Academic Navy và Obsidian.
+    - Mở rộng `/diem-danh/kiem-thu` thành **Trung tâm kiểm thử Nhận diện & Liveness** gồm 2 tab: Ảnh tĩnh (Nhận diện + Passive PAD) và Camera trực tiếp (Active Liveness + Blink + Head Pose), tuyệt đối không tạo bản ghi điểm danh thật.
+  - **Kiểm thử (`backend/tests/test_hybrid_liveness.py`, `frontend/tests/liveness.mjs`):** 9/9 bộ test Node PASS, 100% pytest (`test_hybrid_liveness.py` + `ai_engine/tests/`) PASS, kiểm thử trình duyệt Light/Dark/Mobile `0px` tràn ngang & `0` lỗi console.
+
+## [2.9.1] — 2026-12-14 (Attendix — University Portal Login Redesign)
+- **Thiết kế lại cột trái trang đăng nhập theo phong cách University Portal ([AuthLayout.jsx](frontend/src/components/layout/AuthLayout.jsx), [tokens.css](frontend/src/styles/tokens.css), [layout.css](frontend/src/styles/layout.css)):**
+  - Bố cục 2 cột `45% / 55%` trên desktop, bỏ 3 card lớn cũ và chuyển sang cấu trúc học thuật trang trọng: logo `Attendix` + dòng phụ, tiêu đề *"Nền tảng điểm danh dành cho giáo dục đại học."*, mô tả ngắn 3–4 dòng, 3 điểm nổi bật gọn dạng bullet (`Điểm danh AI`, `Quản lý đào tạo`, `Bảo mật dữ liệu`) và khối minh họa tối giản `Tổng quan đào tạo` (`Chuyên cần`, `Lớp học`, `Hồ sơ khuôn mặt`).
+  - **Academic Navy Light Mode:** Nền gradient nhẹ `#F8FAFC → #EEF4FB`, chữ chính `#142C49`, phụ `#64748B`, accent `#315D8D` / `#EAF1F8`, viền `#D9E2EC`.
+  - **Obsidian Dark Mode:** Nền `#101114`, bề mặt `#1C1E23` / `#24262C`, Indigo `#818CF8`, chữ `#F4F4F5` / `#A1A1AA`, viền `#303239`.
+  - **Responsive:** Tablet (`900px`) giữ 2 cột gọn và ẩn khối minh họa phụ; Mobile (`390px`, `320px`) chuyển 1 cột ưu tiên form đăng nhập ngay đầu trang cùng thanh thương hiệu rút gọn, `0px` tràn ngang. Giữ nguyên 100% form và logic đăng nhập / đăng ký sinh viên / tra cứu trạng thái.
+
+## [2.9.0] — 2026-12-14 (Attendix — Academic Navy Light Mode & Obsidian Dark Mode Dual Theme)
+- **Hệ thống Dual Theme toàn diện bằng CSS Variables (không thêm backend API, bảng DB hay thư viện nặng — tối ưu Railway Free Plan):**
+  - **Light Mode mặc định — Academic Navy (`tokens.css`):** Nền `#F1F5F9`, sidebar & card trắng `#FFFFFF`, header xanh navy trang trọng `#142C49`, accent & cột biểu đồ xanh học thuật `#315D8D`, viền mảnh `#D9E2EC`, hệ màu semantic WCAG AA (`#15803D`, `#B45309`, `#DC2626`, `#0369A1`), khung camera luôn giữ nền tối `#090D14`.
+  - **Dark Mode — Obsidian Dark (`tokens.css`):** Bảo toàn 100% bảng màu Obsidian Graphite + Indigo hiện tại (`#101114`, `#151619`, `#1C1E23`, `#24262C`, `#303239`, `#818CF8`, `#A5B4FC`, `#292B42`, `#F4F4F5`, `#A1A1AA`, `#4ADE80`, `#FBBF24`, `#F87171`, `#38BDF8`, `#090D14`), không sử dụng Oxford Dark hay màu vàng champagne.
+  - **Anti-Flash CSP-Compliant Bootstrap (`frontend/public/theme-init.js`, `frontend/index.html`):** Nạp theme đồng bộ trước first paint tuân thủ nghiêm ngặt `Content-Security-Policy: script-src 'self'`, mặc định Academic Navy cho người dùng mới, lưu bền vững qua `localStorage` (`attendix_theme_preference`) khi tải lại trang, đăng xuất và đăng nhập lại.
+  - **Theme Switcher trên Header & Trang Đăng nhập (`ThemeSwitcher.jsx`, `use-theme.jsx`, `theme.js`, `Header.jsx`, `AuthLayout.jsx`):** Hỗ trợ 3 chế độ (`Giao diện sáng`, `Giao diện tối`, `Theo hệ thống`) với icon `Sun`, `Moon`, `Monitor`, chuyển đổi tức thì không tải lại trang và không làm gián đoạn camera, WebRTC hoặc phiên điểm danh đang mở.
+  - **Đồng bộ toàn bộ trang, biểu đồ & Camera (`BrandLogo.jsx`, `AttendanceDistributionCard.jsx`, `SmartCameraWorkspace.jsx`, `layout.css`, `pages.css`, `components.css`):** Bảo toàn biểu đồ cột `Xu hướng chuyên cần`, bảng Sinh viên tinh gọn không checkbox/nút xóa, chữ nhãn nhận diện và trạng thái tắt camera tương phản cao trên nền `#090D14`.
+  - **Kiểm thử tự động & trực quan (`frontend/tests/theme.mjs`):** 8/8 bộ test Node PASS, kiểm thử trình duyệt đủ 3 vai trò (Admin, Giảng viên, Sinh viên) và mobile `390×844` / `320×640` với `0px` tràn ngang và `0` lỗi console.
+
+## [2.8.1] — 2026-12-14 (Attendix — Attendance Trend Bar Chart & Simplified Student Table UI)
+- **Chuyển biểu đồ Xu hướng chuyên cần sang biểu đồ cột dọc (Vertical Bar Chart):**
+  - Cập nhật [AttendanceTrendCard.jsx](frontend/src/components/dashboard/AttendanceTrendCard.jsx) và [dashboard-analytics.js](frontend/src/utils/dashboard-analytics.js) (`buildBarChartGeometry`) dùng SVG thuần không thêm thư viện nặng, màu cột `#818CF8` / hover `#A5B4FC`, lưới `#303239`, trục Y `0%–100%`, bo nhẹ góc trên.
+  - Phân biệt rõ ngày/tháng thiếu dữ liệu (`rate: null`, không vẽ cột) với ngày/tháng chuyên cần `0%` (vẽ vạch chân `3px` có tooltip tương tác đầy đủ).
+  - Giữ nguyên tiêu đề, mô tả, bộ lọc `7 ngày` / `30 ngày` / `6 tháng`, dữ liệu & công thức backend thực tế, cùng khối `Trung bình`, số lượt và số buổi đã lưu bên phải.
+- **Tinh gọn giao diện danh sách Sinh viên ([Students.jsx](frontend/src/pages/Students.jsx), [pages.css](frontend/src/styles/pages.css)):**
+  - Ẩn checkbox chọn tất cả ở header bảng, checkbox từng hàng, biểu tượng thùng rác màu đỏ trên từng hàng và thanh xóa hàng loạt trên giao diện danh sách mặc định (đồng bộ Admin, Giảng viên và Mobile).
+  - Cân chỉnh lại độ rộng cột (`Sinh viên`, `Mã sinh viên`, `Lớp chính`, `Hồ sơ khuôn mặt` cho Admin, và mũi tên xem chi tiết gọn `56px`), loại bỏ khoảng trống thừa ở đầu/cuối bảng.
+  - Bảo toàn 100% backend API, phân quyền, cơ chế xóa mềm/khôi phục (`Hồ sơ đã xóa`) và đầy đủ quản lý trong hộp thoại chi tiết `Hồ sơ sinh viên`.
+- **Khắc phục triệt để tràn ngang `320px` trên Dashboard (`pages.css`):** Bổ sung `grid-template-columns: minmax(0, 1fr)` cho `.cc-activity-copy` và các danh sách trong Hàng 2, đạt `0px` tràn ngang trên cả 5 viewport (`1920px`, `1366px`, `768px`, `390px`, `320px`).
+
 ## [2.8.0] — 2026-12-08 (Attendix — Obsidian Analytics Dashboard Redesign)
 - **Nâng cấp toàn diện trang Tổng quan (Dashboard) theo phong cách Premium Dark AI SaaS Obsidian với 100% dữ liệu thực và phân quyền nghiêm ngặt Admin / Giảng viên:**
   - **Backend Read-Only Analytics API (`backend/app/routers/dashboard.py`):** Giữ nguyên 100% các trường phản hồi cũ của `GET /api/dashboard` để bảo đảm tương thích ngược, đồng thời bổ sung tham số `range=7d|30d|6m` theo múi giờ cấu hình (`Asia/Ho_Chi_Minh`) và 5 nhóm dữ liệu thực phân quyền chặt chẽ theo `allowed_classes(actor)`:

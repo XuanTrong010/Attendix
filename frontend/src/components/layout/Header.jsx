@@ -11,6 +11,7 @@ import { useQuery } from '../../hooks/remote.js'
 import { AttendixMark, Avatar, Breadcrumb, ErrorState, IconButton, Loading, StatusBadge } from '../ui/index.js'
 import { PasswordEditor } from '../admin-area.jsx'
 import { ROLE_LABELS } from './navigation.js'
+import { ThemeSwitcher } from './ThemeSwitcher.jsx'
 
 export const ServiceStatus = memo(function ServiceStatus({ ai = false, inverted = false }) {
   const [status, setStatus] = useState('checking')
@@ -268,9 +269,10 @@ export function Header({
 
       <div className="cc-header-right">
         <div className="cc-header-services" aria-label="Cảnh báo dịch vụ hệ thống">
-          <ServiceStatus />
-          {(role === 'admin' || role === 'teacher') && <ServiceStatus ai />}
+          <ServiceStatus inverted />
+          {(role === 'admin' || role === 'teacher') && <ServiceStatus ai inverted />}
         </div>
+        <ThemeSwitcher variant="header" />
         {session.active && <UserMenu session={session} />}
       </div>
     </header>

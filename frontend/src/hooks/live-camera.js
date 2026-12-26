@@ -244,7 +244,7 @@ export function useLiveCamera(
       let delay = 550
       try {
         const data = await api(apiPath(`/attendance/sessions/${session.id}/frames`, {
-          generation, frame_id: ++sequence.current,
+          generation, frame_id: ++sequence.current, camera_source: sourceType,
         }), { method: 'POST', body, signal: controller.signal })
         if (!disposed && (sourceType === 'remote' || media.current === activeStream) && data.generation === generation) {
           setLatencyMs(Math.max(1, Math.round(performance.now() - before)))

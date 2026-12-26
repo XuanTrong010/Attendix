@@ -76,7 +76,7 @@
 
 .ds-btn--primary:active:not(:disabled) {
   background: var(--color-primary-active);
-  color: var(--color-text-primary);
+  color: var(--color-primary-foreground);
 }
 
 .ds-btn--secondary {

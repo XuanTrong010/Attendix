@@ -196,9 +196,11 @@ def detail(db, session_id, actor):
     changes = db.execute(select(AttendanceChange, Student.student_code)
         .join(Student, Student.id == AttendanceChange.student_id)
         .where(AttendanceChange.session_id == session_id).order_by(AttendanceChange.id.desc()).limit(50))
+    from .liveness import liveness_store
     return session_summary(db, session, run, counts) | {
         "late_minutes": run.late_minutes, "window_seconds": run.window_seconds, "generation": run.generation,
         "last_frame": run.last_frame, "revision": run.revision, "server_time": as_utc(utc_now()),
+        "liveness": liveness_store.get_mode(session_id),
         "participants": participants,
         "changes": [{"student_code": code, "previous": row.previous, "status": row.status,
                      "actor": row.actor, "at": as_utc(row.changed_at)} for row, code in changes],
@@ -218,6 +220,8 @@ def transition(db, session_id, values, actor):
         run.state = target
         run.generation += 1
         run.last_sample_at = None
+        from .liveness import liveness_store
+        liveness_store.reset_session(session_id)
         for member in db.scalars(select(AttendanceParticipant).where(
             AttendanceParticipant.session_id == session_id, AttendanceParticipant.stable_at.is_(None),
         )):
@@ -255,25 +259,75 @@ def reserve_frame(db, session_id, generation, frame_id, actor):
     return class_id, roster
 
 
-def apply_frame(db, session_id, generation, frame_id, matches, actor):
+def apply_frame(db, session_id, generation, frame_id, matches, actor, *, liveness_proof=None):
+    from .liveness import LivenessVerificationProof, liveness_store
+
     begin_write(db)
     validate_actor(db, actor, ('admin', 'teacher'))
     session = get_session(db, session_id, actor)
     run = get_run(db, session_id)
     if run.state != "running" or run.generation != generation or run.last_frame != frame_id:
         raise ApiError(409, "stale_attendance_frame", "Buổi hoặc lượt camera đã thay đổi.")
+
+    # Strict backend-only Liveness enforcement gate (fail-closed in enforced mode; never trusts client flags)
+    mode = liveness_store.get_mode(session_id)["mode"]
+    raw_matches = {int(sid) for sid in matches if isinstance(sid, int)}
+    spoof_ids: set[int] = set()
+    if mode == "enforced":
+        if (
+            isinstance(liveness_proof, LivenessVerificationProof)
+            and liveness_proof.session_id == session_id
+            and liveness_proof.generation == generation
+            and liveness_proof.frame_id == frame_id
+            and liveness_proof.mode == "enforced"
+        ):
+            verified_matches = raw_matches & set(liveness_proof.verified_student_ids)
+            spoof_ids = set(liveness_proof.spoof_student_ids)
+        else:
+            # Fail-closed: missing or mismatched backend proof NEVER admits automatic attendance
+            verified_matches = set()
+    elif mode == "advisory":
+        if (
+            isinstance(liveness_proof, LivenessVerificationProof)
+            and liveness_proof.session_id == session_id
+            and liveness_proof.generation == generation
+            and liveness_proof.frame_id == frame_id
+        ):
+            spoof_ids = set(liveness_proof.spoof_student_ids)
+        # Even in advisory mode, suspected spoof faces are NEVER auto-proposed as present
+        verified_matches = raw_matches - spoof_ids
+    else:
+        verified_matches = raw_matches
+
     now = utc_now()
     stamp = now.replace(tzinfo=timezone.utc).timestamp()
     cutoff = stamp - run.window_seconds
     deadline = session.starts_at + timedelta(minutes=run.late_minutes)
-    current = list(db.scalars(select(AttendanceParticipant).join(Student,
-        Student.id == AttendanceParticipant.student_id).where(
-            AttendanceParticipant.session_id == session_id, Student.class_id == session.class_id,
-            Student.is_deleted.is_(False),
-            AttendanceParticipant.student_id.in_(matches),
-        )))
+    lookup_ids = raw_matches | spoof_ids
+    current = (
+        list(
+            db.scalars(
+                select(AttendanceParticipant)
+                .join(Student, Student.id == AttendanceParticipant.student_id)
+                .where(
+                    AttendanceParticipant.session_id == session_id,
+                    Student.class_id == session.class_id,
+                    Student.is_deleted.is_(False),
+                    AttendanceParticipant.student_id.in_(lookup_ids),
+                )
+            )
+        )
+        if lookup_ids
+        else []
+    )
     stable = []
     for participant in current:
+        if participant.student_id in spoof_ids and participant.stable_at is None:
+            # Immediately wipe unconfirmed hit streak when spoof is detected
+            participant.hits = []
+            continue
+        if participant.student_id not in verified_matches:
+            continue
         if participant.stable_at is not None:
             continue
         participant.hits = [hit for hit in participant.hits if hit >= cutoff] + [stamp]

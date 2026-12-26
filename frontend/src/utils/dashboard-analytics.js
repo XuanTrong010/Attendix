@@ -8,10 +8,10 @@ export const DASHBOARD_RANGES = [
 ]
 
 export const DISTRIBUTION_SERIES = [
-  { key: 'present', label: 'Có mặt', color: '#4ADE80', tone: 'success' },
-  { key: 'late', label: 'Đi muộn', color: '#FBBF24', tone: 'warning' },
-  { key: 'absent', label: 'Vắng mặt', color: '#F87171', tone: 'danger' },
-  { key: 'excused', label: 'Vắng có phép', color: '#38BDF8', tone: 'info' },
+  { key: 'present', label: 'Có mặt', color: 'var(--color-success)', tone: 'success' },
+  { key: 'late', label: 'Đi muộn', color: 'var(--color-warning)', tone: 'warning' },
+  { key: 'absent', label: 'Vắng mặt', color: 'var(--color-danger)', tone: 'danger' },
+  { key: 'excused', label: 'Vắng có phép', color: 'var(--color-info)', tone: 'info' },
 ]
 
 export const TODAY_SESSION_STATUS_META = {
@@ -108,6 +108,107 @@ export function buildAreaChartGeometry(points = [], { width = 560, height = 200,
     dataPoints: mapped.filter((p) => p.hasValue),
     linePaths,
     areaPaths,
+    xTicks,
+    yTicks,
+  }
+}
+
+function topRoundedBarPath(x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h))
+  const right = x + w
+  const bottom = y + h
+  return [
+    `M ${x.toFixed(1)} ${bottom.toFixed(1)}`,
+    `L ${x.toFixed(1)} ${(y + radius).toFixed(1)}`,
+    `Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + radius).toFixed(1)} ${y.toFixed(1)}`,
+    `L ${(right - radius).toFixed(1)} ${y.toFixed(1)}`,
+    `Q ${right.toFixed(1)} ${y.toFixed(1)} ${right.toFixed(1)} ${(y + radius).toFixed(1)}`,
+    `L ${right.toFixed(1)} ${bottom.toFixed(1)}`,
+    'Z',
+  ].join(' ')
+}
+
+/**
+ * Compute SVG vertical bar chart geometry (0%–100%).
+ * Clearly separates missing-data buckets (rate === null -> no bar rendered)
+ * from genuine 0% attendance buckets (rate === 0 -> crisp 3px baseline cap with tooltip).
+ */
+export function buildBarChartGeometry(
+  points = [],
+  { width = 560, height = 200, pad = { top: 14, right: 12, bottom: 28, left: 38 } } = {},
+) {
+  const plotW = Math.max(1, width - pad.left - pad.right)
+  const plotH = Math.max(1, height - pad.top - pad.bottom)
+  const baselineY = pad.top + plotH
+  const count = points.length
+  const slotW = count > 0 ? plotW / count : plotW
+  const barWidth =
+    count <= 7
+      ? Math.min(34, Math.max(14, slotW * 0.48))
+      : Math.min(12, Math.max(5, slotW * 0.62))
+  const topRadius = Math.min(5, barWidth / 2.2)
+
+  const bars = points.map((pt, index) => {
+    const slotX = pad.left + index * slotW
+    const cx = slotX + slotW / 2
+    const x = cx - barWidth / 2
+    const hasValue = pt.rate !== null && pt.rate !== undefined && Number.isFinite(Number(pt.rate))
+    const clamped = hasValue ? Math.max(0, Math.min(100, Number(pt.rate))) : null
+    const isZero = hasValue && clamped === 0
+
+    let barHeight = 0
+    let y = baselineY
+    let barPath = null
+
+    if (hasValue) {
+      if (isZero) {
+        barHeight = 3
+        y = baselineY - barHeight
+        barPath = topRoundedBarPath(x, y, barWidth, barHeight, 1.5)
+      } else {
+        barHeight = Math.max(4, (plotH * clamped) / 100)
+        y = baselineY - barHeight
+        barPath = topRoundedBarPath(x, y, barWidth, barHeight, topRadius)
+      }
+    }
+
+    return {
+      ...pt,
+      index,
+      slotX,
+      slotW,
+      cx,
+      x,
+      y,
+      barWidth,
+      barHeight,
+      hasValue,
+      isZero,
+      clamped,
+      barPath,
+    }
+  })
+
+  const maxTicks = count <= 7 ? count : 6
+  const tickStep = count > maxTicks ? Math.ceil((count - 1) / (maxTicks - 1)) : 1
+  const xTicks = bars.filter((_, idx) => idx === 0 || idx === count - 1 || idx % tickStep === 0)
+
+  const yTicks = [0, 25, 50, 75, 100].map((val) => ({
+    value: val,
+    label: `${val}%`,
+    y: pad.top + plotH * (1 - val / 100),
+  }))
+
+  return {
+    width,
+    height,
+    pad,
+    plotW,
+    plotH,
+    baselineY,
+    barWidth,
+    bars,
+    dataPoints: bars.filter((b) => b.hasValue),
     xTicks,
     yTicks,
   }

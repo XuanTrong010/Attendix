@@ -4,6 +4,7 @@ import {
   DISTRIBUTION_SERIES,
   TODAY_SESSION_STATUS_META,
   buildAreaChartGeometry,
+  buildBarChartGeometry,
   buildDonutSegments,
   formatCount,
   formatRatePercent,
@@ -67,6 +68,39 @@ const geoSingle = buildAreaChartGeometry([
 ])
 assert.equal(geoSingle.dataPoints.length, 1)
 assert.equal(geoSingle.linePaths.length, 0)
+
+// 4b. Vertical Bar Chart geometry (7d, 30d, 6m) cleanly separates null vs 0%
+const barGeo7 = buildBarChartGeometry(sample7d)
+assert.equal(barGeo7.bars.length, 7)
+assert.equal(barGeo7.dataPoints.length, 5, 'Bar chart excludes null days and keeps 0% day')
+assert.equal(barGeo7.bars[1].hasValue, true)
+assert.equal(barGeo7.bars[1].isZero, true, '0% day marked as isZero')
+assert.equal(barGeo7.bars[1].barHeight, 3, '0% day renders crisp 3px baseline cap')
+assert.ok(barGeo7.bars[1].barPath && barGeo7.bars[1].barPath.includes('Q '), '0% bar has top-rounded SVG path')
+assert.equal(barGeo7.bars[2].hasValue, false)
+assert.equal(barGeo7.bars[2].barPath, null, 'Missing-data day renders NO bar')
+assert.ok(barGeo7.bars[4].barHeight > barGeo7.bars[0].barHeight, '100% bar taller than 90% bar')
+assert.ok(barGeo7.barWidth >= 14 && barGeo7.barWidth <= 34, `Expected balanced 7d barWidth, got ${barGeo7.barWidth}`)
+assert.equal(barGeo7.xTicks.length, 7)
+
+const barGeo30 = buildBarChartGeometry(sample30d)
+assert.equal(barGeo30.bars.length, 30)
+assert.ok(barGeo30.barWidth >= 5 && barGeo30.barWidth <= 12, `Expected compact 30d barWidth, got ${barGeo30.barWidth}`)
+assert.ok(barGeo30.xTicks.length <= 7, `Expected <= 7 xTicks for 30d bars, got ${barGeo30.xTicks.length}`)
+
+const sample6m = Array.from({ length: 6 }, (_, idx) => ({
+  key: `2026-0${idx + 1}`,
+  label: `T${idx + 1}`,
+  full_label: `Tháng ${idx + 1}/2026`,
+  rate: idx === 2 ? null : 70 + idx * 5,
+  attended: 7,
+  eligible: 10,
+  sessions_count: 2,
+}))
+const barGeo6m = buildBarChartGeometry(sample6m)
+assert.equal(barGeo6m.bars.length, 6)
+assert.equal(barGeo6m.bars[2].barPath, null)
+assert.equal(barGeo6m.xTicks.length, 6)
 
 // 5. Donut segments sum cleanly to circumference & handle zero denominator safely
 const donut = buildDonutSegments({ present: 70, late: 10, absent: 15, excused: 5, total: 100 }, { radius: 56 })

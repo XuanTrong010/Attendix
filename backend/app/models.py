@@ -390,3 +390,20 @@ class StudentDeletionEvent(Base):
     result: Mapped[str] = mapped_column(String(24))
     detail: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LivenessAuditEvent(Base):
+    """Privacy-preserving security audit log for Hybrid Liveness events (never stores frames, landmarks, or embeddings)."""
+    __tablename__ = "liveness_audit_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("attendance_sessions.id"), index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"))
+    actor_username: Mapped[str | None] = mapped_column(String(150))
+    event_type: Mapped[str] = mapped_column(String(40), index=True)
+    liveness_status: Mapped[str | None] = mapped_column(String(24))
+    mode: Mapped[str | None] = mapped_column(String(16))
+    camera_source: Mapped[str | None] = mapped_column(String(16))
+    reason_code: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

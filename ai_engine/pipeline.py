@@ -62,15 +62,33 @@ class FaceEngine:
         *,
         detector_path: str | None = None,
         recognizer_path: str | None = None,
+        pad_v2_path: str | None = None,
+        pad_v1se_path: str | None = None,
         config: EngineConfig | None = None,
     ) -> None:
+        from .liveness import PassiveAntiSpoofModel
+
         cfg = config or EngineConfig.from_env()
         detector_file, recognizer_file = resolve_model_paths(detector_path, recognizer_path)
         self.config = cfg
         self._detector = FaceDetector(detector_file, cfg)
         self._recognizer = FaceRecognizer(recognizer_file)
+        # Singleton MiniFASNetV2 + V1SE Passive PAD ensemble loaded once per process.
+        self._pad_model = PassiveAntiSpoofModel(pad_v2_path=pad_v2_path, pad_v1se_path=pad_v1se_path)
         self._call_lock = threading.Lock()
         self._last_timing: FrameTiming | None = None
+
+    @property
+    def pad_model_ready(self) -> bool:
+        return self._pad_model.ready
+
+    @property
+    def pad_model_version(self) -> str:
+        return self._pad_model.model_version
+
+    @property
+    def pad_loaded_models(self) -> list[str]:
+        return self._pad_model.loaded_models
 
     # ------------------------------------------------------------------ API
 
@@ -95,11 +113,27 @@ class FaceEngine:
         candidates: Sequence[Candidate],
         *,
         threshold: float,
+        include_liveness: bool = False,
+        passive_liveness: bool = True,
     ) -> FrameResult:
         with self._call_lock:
-            return self._recognize_frame(frame, candidates, threshold)
+            return self._recognize_frame(
+                frame,
+                candidates,
+                threshold,
+                include_liveness=include_liveness,
+                passive_liveness=passive_liveness,
+            )
 
-    def _recognize_frame(self, frame: FrameInput, candidates: Sequence[Candidate], threshold: float) -> FrameResult:
+    def _recognize_frame(
+        self,
+        frame: FrameInput,
+        candidates: Sequence[Candidate],
+        threshold: float,
+        *,
+        include_liveness: bool = False,
+        passive_liveness: bool = True,
+    ) -> FrameResult:
         started = time.perf_counter()
         frame_id = _validate_frame_id(frame)
         if frame.get("mime_type") != "image/jpeg":
@@ -125,6 +159,25 @@ class FaceEngine:
         matches = _match_faces(faces, probes, parsed, limit, width, height)
         match_ms = (time.perf_counter() - match_started) * 1000.0
 
+        liveness_ms = 0.0
+        if include_liveness and faces:
+            from .liveness import LIVENESS_MODEL_VERSION, MAX_LIVENESS_FACES, analyze_face_liveness
+
+            lv_started = time.perf_counter()
+            # ``faces`` and ``matches`` are both sorted by (y, x)
+            for idx, match in enumerate(matches):
+                if idx >= MAX_LIVENESS_FACES or idx >= len(faces):
+                    break
+                signals, patch_64 = analyze_face_liveness(
+                    image,
+                    faces[idx],
+                    passive_enabled=passive_liveness,
+                    pad_model=self._pad_model,
+                )
+                match["liveness_signals"] = signals  # type: ignore[typeddict-unknown-key]
+                match["_liveness_patch"] = patch_64  # type: ignore[typeddict-unknown-key]
+            liveness_ms = (time.perf_counter() - lv_started) * 1000.0
+
         self._last_timing = FrameTiming(
             decode_ms=decode_ms,
             detect_ms=detect_ms,
@@ -141,6 +194,12 @@ class FaceEngine:
             "model_version": self.model_version,
             "faces": matches,
         }
+        if include_liveness:
+            from .liveness import LIVENESS_MODEL_VERSION
+
+            result["liveness_model_version"] = LIVENESS_MODEL_VERSION  # type: ignore[typeddict-unknown-key]
+            result["liveness_latency_ms"] = round(liveness_ms, 2)  # type: ignore[typeddict-unknown-key]
+            result["total_latency_ms"] = round(self._last_timing.total_ms, 2)  # type: ignore[typeddict-unknown-key]
         return result
 
     @property

@@ -28,7 +28,7 @@ Nền tảng Full-stack quản lý đào tạo và điểm danh khuôn mặt th�
 
 Trong lớp học đại học, điểm danh thủ công tốn thời gian, còn các hệ thống nhận diện khuôn mặt cơ bản dễ bị qua mặt bằng ảnh in hoặc màn hình điện thoại và thường phụ thuộc vào API AI trả phí hoặc máy chủ GPU tốn kém.
 
-**Attendix** *(trước đây là CampusCheck)* giải quyết bài toán này bằng một kiến trúc gọn nhẹ, triển khai trong một container duy nhất:
+**Attendix**  giải quyết bài toán này bằng một kiến trúc gọn nhẹ, triển khai trong một container duy nhất:
 
 - **Đối tượng sử dụng:** Quản trị viên đào tạo (`Admin`), Giảng viên phụ trách lớp (`Lecturer`) và Sinh viên (`Student`).
 - **Giá trị kỹ thuật cốt lõi:** Toàn bộ pipeline phát hiện khuôn mặt, trích xuất vector đặc trưng 128 chiều và chống giả mạo khuôn mặt (Anti-Spoofing) chạy trực tiếp trên CPU với mức RAM đỉnh khoảng 145 MB, không gửi dữ liệu sinh trắc học sang dịch vụ bên thứ ba.

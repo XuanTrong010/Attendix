@@ -1,144 +1,111 @@
 <div align="center">
 
-<img src="frontend/public/attendix-logo.svg" alt="Attendix Logo" width="64" height="64" />
+<img src="frontend/public/attendix-logo.svg" alt="Attendix Logo" width="56" height="56" />
 
-# Attendix — AI Attendance System
+# Attendix
 
-**Smart Recognition. Smart Attendance.**  
-A production-ready, CPU-native facial recognition and anti-spoofing attendance platform designed for university classrooms, featuring wireless smartphone camera streaming via WebRTC and end-to-end encrypted biometric storage.
+**Hệ thống điểm danh sinh viên bằng AI chạy thuần CPU, tích hợp Anti-Spoofing và Remote Camera.**
 
-[Live Production Demo](https://attendix-production.up.railway.app/) · [Architecture](docs/architecture.md) · [Security Audit](SECURITY_AUDIT.md) · [Deployment Guide](DEPLOYMENT.md) · [Changelog](CHANGELOG.md)
+Nền tảng Full-stack quản lý đào tạo và điểm danh khuôn mặt thời gian thực cho môi trường đại học, tối ưu hiệu năng CPU không cần GPU, bảo vệ dữ liệu sinh trắc học bằng mã hóa AES-256-GCM và hỗ trợ biến điện thoại thành camera điểm danh từ xa qua WebRTC.
 
 <br />
 
-![Version](https://img.shields.io/badge/version-3.0.1-142C49?style=flat-square)
-![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.135%2B-009688?style=flat-square&logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV_DNN-CPU_ONNX-5C3EE8?style=flat-square&logo=opencv&logoColor=white)
-![WebRTC](https://img.shields.io/badge/Remote_Vision-WebRTC_%2B_WSS-315D8D?style=flat-square)
-![SQLite](https://img.shields.io/badge/SQLite-Encrypted_Biometrics-003B57?style=flat-square&logo=sqlite&logoColor=white)
-![License](https://img.shields.io/badge/License-All_Rights_Reserved-475569?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.12%2B-1E293B?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.135%2B-1E293B?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-1E293B?style=flat-square&logo=react&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-DNN_CPU-1E293B?style=flat-square&logo=opencv&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Multi--stage-1E293B?style=flat-square&logo=docker&logoColor=white)
+
+<br />
+
+[Live Demo](https://attendix-production.up.railway.app/) · [Architecture](docs/architecture.md) · [Security Audit](SECURITY_AUDIT.md) · [Deployment](DEPLOYMENT.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
 ---
 
-## Table of Contents
+## Overview
 
-- [Project Overview](#project-overview)
-- [Key Features](#key-features)
-- [Tech Stack](#tech-stack)
-- [Live Demo & Interface Overview](#live-demo--interface-overview)
-- [System Architecture](#system-architecture)
-- [Project Structure](#project-structure)
-- [Prerequisites](#prerequisites)
-- [Installation & Setup](#installation--setup)
-- [Usage Guide](#usage-guide)
-- [Configuration](#configuration)
-- [API Documentation](#api-documentation)
-- [Testing & Verification](#testing--verification)
-- [Deployment & Security](#deployment--security)
-- [Contributing](#contributing)
-- [License](#license)
-- [Author & Contact](#author--contact)
+Trong lớp học đại học, điểm danh thủ công tốn thời gian, còn các hệ thống nhận diện khuôn mặt cơ bản dễ bị qua mặt bằng ảnh in hoặc màn hình điện thoại và thường phụ thuộc vào API AI trả phí hoặc máy chủ GPU tốn kém.
 
----
+**Attendix** *(trước đây là CampusCheck)* giải quyết bài toán này bằng một kiến trúc gọn nhẹ, triển khai trong một container duy nhất:
 
-## Project Overview
-
-**Attendix** *(formerly CampusCheck)* is a full-stack academic attendance management system built to bridge real-time computer vision with university teaching workflows. Unlike cloud-dependent SaaS demos, Attendix runs its entire facial detection, 128-D embedding recognition, and neural Presentation Attack Detection (PAD) pipeline **natively on CPU** inside a single container—eliminating external paid AI APIs and GPU hosting costs while keeping peak memory footprint under ~150 MB.
-
-Designed with strict biometric governance and human-in-the-loop accountability, lecturers always retain final review and confirmation authority over every attendance session before records are persisted.
+- **Đối tượng sử dụng:** Quản trị viên đào tạo (`Admin`), Giảng viên phụ trách lớp (`Lecturer`) và Sinh viên (`Student`).
+- **Giá trị kỹ thuật cốt lõi:** Toàn bộ pipeline phát hiện khuôn mặt, trích xuất vector đặc trưng 128 chiều và chống giả mạo khuôn mặt (Anti-Spoofing) chạy trực tiếp trên CPU với mức RAM đỉnh khoảng 145 MB, không gửi dữ liệu sinh trắc học sang dịch vụ bên thứ ba.
+- **Trách nhiệm xác nhận:** AI chỉ đưa ra đề xuất sau khi vượt qua kiểm tra Liveness và ổn định 3 frame; giảng viên luôn là người rà soát và xác nhận kết quả chính thức trước khi lưu vào lịch sử.
 
 ---
 
 ## Key Features
 
-### AI Recognition & Strict Liveness V2 (Anti-Spoofing)
-- **CPU-Native Face Pipeline:** Combines **YuNet** (`face_detection_yunet_2023mar.onnx`) for face + 5-point landmark detection with **SFace** (`face_recognition_sface_2021dec.onnx`) 128-D L2-normalized cosine matching (threshold `0.363`) and 3-frame stability confirmation.
-- **Neural Passive Anti-Spoofing (MiniFASNet Ensemble):** Runs **MiniFASNetV2** (scale `2.7x`) and **MiniFASNetV1SE** (scale `4.0x`) ONNX models via OpenCV DNN alongside frequency-domain moiré, chrominance variance, specular glare, and inter-frame freeze analysis.
-- **Fail-Closed Backend Enforcement:** Defaults to `LIVENESS_MODE=enforced` with a 7-state server-side state machine (`UNVERIFIED`, `CHECKING`, `CHALLENGE_REQUIRED`, `LIVE_VERIFIED`, `SUSPECTED_SPOOF`, `INCONCLUSIVE`, `EXPIRED`), `12s` verification TTL, duplicate-frame digest anti-replay, and multi-face IoU track isolation.
-- **Server-Verified Active Challenges:** Issues random single-use challenges (`blink`, `turn_left`, `turn_right`, `nod`, `25s` TTL) bound to session, camera source, and student identity—never trusting client-declared liveness flags.
-- **Recognition & Liveness Diagnostic Lab (`/diem-danh/kiem-thu`):** Dedicated Admin testing center with two separate modes (Static Photo Recognition + Passive PAD and Live Camera Active Liveness) that never writes production attendance records.
-
-### Remote Vision V2 (Wireless Camera Streaming)
-- **Device Pairing via QR Code or 6-Digit Code:** Turn any Android phone, iPhone, tablet, or secondary laptop into a wireless classroom camera without installing a native app.
-- **Secure WebRTC & WebSocket Signaling:** Uses single-use expiring pairing tokens (`5 min` TTL), explicit lecturer device approval, authenticated `wss://` signaling, STUN + optional Cloudflare Realtime TURN / coturn relay, front/rear camera switching, and automatic revocation when sessions end.
-- **Seamless AI Integration:** Feeds remote `MediaStream` frames directly into the existing recognition and Strict Liveness V2 pipeline.
-
-### Academic Operations, Analytics & Governance
-- **Role-Based Access Control (RBAC):** Strict backend enforcement for `Admin`, `Lecturer` (scoped strictly to database-assigned classes), and `Student` roles using `scrypt` password hashes and `HttpOnly` / `Secure` / `SameSite=strict` session cookies.
-- **Self-Service Student Onboarding & Biometric Consent:** Students register accounts for Admin review/approval (single or batch up to 50) and submit 1–5 face photos with explicit biometric consent, full withdrawal/deletion rights, and Admin face-approval workflows.
-- **Encrypted Biometric Storage & Backups:** Face photos and 128-D embeddings are encrypted at rest with **AES-256-GCM** (`FACE_DATA_KEY`); production startup creates HKDF-derived encrypted backup snapshots (`backup.enc` + SHA-256 `manifest.json`) prior to schema migrations.
-- **Analytics Dashboard & Reporting:** Interactive overview featuring KPI summaries, Vertical Bar Chart attendance trends (`7d / 30d / 6m`), attendance status distribution donut chart, today's sessions, per-class attendance breakdown, recent activity log, Excel (`.xlsx`) batch student import, soft-delete trash/restore, and UTF-8 CSV export.
-
-### Dual Theme & Mobile-First UX
-- **Academic Navy & Obsidian Dual Theme:** Ships with **Academic Navy** (Light Mode, default) and **Obsidian** (Dark Mode) plus OS `System` sync and zero-flash theme initialization (`theme-init.js`).
-- **Command Center & Mobile Optimization:** Camera-first live attendance workspace (`70–75%` camera stage + real-time student roster), Focus Mode, Fullscreen Mode, Modern Success Chime audio feedback with volume controls, mobile bottom navigation, and University Portal login layout featuring Quy Nhon University branding.
+- **Nhận diện khuôn mặt thời gian thực:** Kết hợp mô hình YuNet (`face_detection_yunet_2023mar.onnx`) để phát hiện khuôn mặt cùng 5 điểm landmark và SFace (`face_recognition_sface_2021dec.onnx`) để so khớp cosine vector 128-D (ngưỡng mặc định `0.363`) với cơ chế ổn định 3 frame liên tiếp.
+- **Strict Liveness V2 & Chống giả mạo (Anti-Spoofing):** Tích hợp bộ đôi ONNX **MiniFASNetV2** (scale `2.7x`) và **MiniFASNetV1SE** (scale `4.0x`) qua OpenCV DNN, kết hợp phân tích vân màn hình (moiré FFT), phản chiếu chói, khung hình lặp lại và máy trạng thái 7 trạng thái theo cơ chế fail-closed phía Backend (`LIVENESS_MODE=enforced`). Hỗ trợ Active Challenge-Response do máy chủ cấp phát một lần (`blink`, `turn_left`, `turn_right`, `nod`) và phòng kiểm thử riêng tại `/diem-danh/kiem-thu`.
+- **Remote Vision V2 (Camera không dây qua WebRTC):** Cho phép giảng viên ghép nối điện thoại Android, iPhone, máy tính bảng hoặc laptop phụ làm camera điểm danh từ xa bằng QR Code hoặc mã 6 chữ số, trao đổi tín hiệu qua WebSocket có xác thực (`wss://`), hỗ trợ STUN/TURN (Cloudflare Realtime TURN hoặc coturn), phê duyệt thiết bị, chuyển camera trước/sau và tự động thu hồi khi kết thúc buổi học.
+- **Phân quyền & Quản trị dữ liệu sinh trắc học:** Kiểm soát truy cập theo vai trò (`Authentication` & `Authorization`) với mật khẩu băm `scrypt` và session cookie `HttpOnly`/`Secure`/`SameSite=strict`. Sinh viên tự đăng ký tài khoản chờ duyệt, chủ động đồng ý và tải 1–5 ảnh đăng ký khuôn mặt, có quyền rút đồng ý và xóa dữ liệu sinh trắc học bất cứ lúc nào.
+- **Mã hóa đầu cuối & Sao lưu an toàn:** Ảnh khuôn mặt (đã lọc metadata) và embedding 128-D được mã hóa tại chỗ bằng **AES-256-GCM** (`FACE_DATA_KEY`). Khi khởi động ở chế độ Production, hệ thống tự động khóa volume và tạo snapshot mã hóa HKDF v2 (`backup.enc` kèm `manifest.json` kiểm tra SHA-256) trước khi chạy migration.
+- **Dashboard phân tích & Nghiệp vụ đào tạo:** Quản lý ngành, khóa, lớp sinh hoạt, môn học, nhập danh sách sinh viên từ Excel (`.xlsx`), xóa mềm kèm khôi phục hồ sơ, theo dõi biểu đồ cột xu hướng chuyên cần (`7 ngày / 30 ngày / 6 tháng`), phân bố trạng thái điểm danh, xuất báo cáo CSV UTF-8 và phản hồi âm thanh *Modern Success Chime*.
+- **Dual Theme & Responsive Design:** Hỗ trợ song song hai giao diện **Academic Navy** (Light Mode mặc định) và **Obsidian** (Dark Mode) chống nháy màu khi tải trang (`theme-init.js`), tối ưu cho Desktop, Tablet và Mobile (Bottom Navigation, AI Command Center ưu tiên khung camera và trang đăng nhập phong cách University Portal tích hợp nhận diện Trường Đại học Quy Nhơn).
 
 ---
 
 ## Tech Stack
 
-| Layer | Technologies | Notes |
-| :--- | :--- | :--- |
-| **Frontend** | React 19, Vite 8, React Router 7, Tailwind CSS 4, Lucide Icons, `qrcode` | SPA served same-origin in production; zero-flash dual theme |
-| **Backend** | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2.0, WebSockets, OpenPyXL | Single-worker production server with strict host/CORS/CSRF boundary |
-| **Computer Vision & PAD** | OpenCV DNN (`opencv-contrib-python-headless`), NumPy, YuNet, SFace, MiniFASNetV2, MiniFASNetV1SE | CPU-only ONNX runtime, SHA-256 verified weights (~42 MB total) |
-| **Database & Crypto** | SQLite (`PRAGMA foreign_keys=ON`), `cryptography` (AES-256-GCM, HKDF), `scrypt` | Encrypted face images & embeddings; persistent volume `/data` |
-| **Real-Time Media** | WebRTC (`RTCPeerConnection`), WebSocket (`wss://`), STUN / Cloudflare Realtime TURN | Peer-to-peer preferred with free-tier TURN relay support |
-| **Deployment** | Docker (multi-stage Node 22 + Python 3.12), Railway | Automated SHA-256 model download at build time, `/api/health` probe |
-
----
-
-## Live Demo & Interface Overview
-
-- **Production Deployment:** [https://attendix-production.up.railway.app/](https://attendix-production.up.railway.app/)
-- **Key Interfaces:**
-  - **University Portal Login (`/dang-nhap`, `/dang-ky`, `/trang-thai-dang-ky`):** Institutional Quy Nhon University header lockup, Attendix brand block, student self-registration, and registration status lookup.
-  - **Analytics Dashboard (`/`):** KPI cards, vertical bar chart attendance trends, attendance distribution donut, today's sessions, per-class attendance, and recent activity feed.
-  - **AI Command Center (`/diem-danh`):** Large camera viewport, Camera Source Selector (Local Webcam vs. Remote Camera QR Pairing), Security Shield (Strict Liveness V2 controls & challenges), live progress bar, real-time checked-in/pending student roster, and manual review/confirmation table.
-  - **Recognition & Liveness Lab (`/diem-danh/kiem-thu`):** Static image Passive PAD diagnostics and live camera Active Liveness tester (Admin-only).
-  - **Remote Camera Sender (`/remote-camera/join`):** Mobile-optimized wireless camera streamer supporting QR scan, 6-digit code join, and front/rear lens switching.
-
-> *Note: Demo credentials are intentionally omitted from the UI and public documentation for security.*
+| Category | Technologies |
+| :--- | :--- |
+| **Programming Languages** | Python 3.12+, JavaScript (ES Modules), SQL, CSS3 |
+| **Frontend** | React 19, Vite 8, React Router 7, Lucide React, `qrcode` |
+| **UI Framework** | Tailwind CSS 4, Custom Semantic Design Tokens (Academic Navy & Obsidian) |
+| **Backend** | FastAPI, Uvicorn, SQLAlchemy 2.0, WebSockets, OpenPyXL, DefusedXML |
+| **AI & Computer Vision** | OpenCV DNN (`opencv-contrib-python-headless`), NumPy, YuNet, SFace, MiniFASNetV2, MiniFASNetV1SE |
+| **Real-Time Media** | WebRTC (`RTCPeerConnection`), WebSocket (`wss://`), STUN / Cloudflare Realtime TURN |
+| **Database** | SQLite (`PRAGMA foreign_keys = ON`) + Persistent Volume `/data` |
+| **Authentication & Authorization** | `scrypt` Password Hashing, Server-side Sessions, `HttpOnly`/`Secure`/`SameSite=strict` Cookies, CSRF Origin Checks, AES-256-GCM (`cryptography`) |
+| **Testing** | Pytest, Python `unittest`, FastAPI `TestClient`, Node.js `node:assert` |
+| **Deployment** | Docker (Multi-stage Node 22 + Python 3.12), Railway |
+| **Version Control** | Git, GitHub |
 
 ---
 
 ## System Architecture
 
+Ứng dụng áp dụng mô hình **Single-Container Same-Origin Architecture** ở môi trường Production: FastAPI vừa phục vụ RESTful API `/api/*`, WebSocket signaling `/api/remote-vision/ws`, vừa phục vụ bản build tĩnh của React SPA trên cùng một nguồn HTTPS, giúp loại bỏ rủi ro cross-origin cookie và đơn giản hóa cấu hình CORS.
+
+Các nguyên tắc thiết kế nổi bật trong mã nguồn:
+
+- **Singleton Model Runtime (`FaceEngine`):** Nạp duy nhất một lần 4 mô hình ONNX khi khởi động và tuần tự hóa bằng thread lock, tránh rò rỉ RAM theo từng request.
+- **Fail-Closed Security Boundary (`production.py` & `production_config.py`):** Từ chối khởi động nếu thiếu Persistent Volume `/data`, thiếu khóa `FACE_DATA_KEY`, hoặc sai cấu hình hostname; mọi luồng điểm danh tự động từ chối ghi nhận khi không có `LivenessVerificationProof` hợp lệ từ Backend.
+- **Ephemeral Biometric Runtime State:** Phiên đăng nhập, hàng đợi tín hiệu WebRTC (`RemoteVisionHub`) và bộ theo dõi Liveness đa khuôn mặt (`LivenessSessionStore`) lưu hoàn toàn trong RAM có giới hạn TTL — tuyệt đối không ghi video thô hay landmark xuống Database.
+
 ```mermaid
 flowchart LR
-  subgraph Clients["Clients (Desktop & Mobile Browsers)"]
-    UI["Attendix React SPA<br/>(Academic Navy / Obsidian)"]
-    RC["Remote Camera Sender<br/>(Phone / Tablet)"]
+  subgraph Client["Client Layer"]
+    Web["React SPA<br/>(Desktop & Mobile)"]
+    Sender["Remote Camera Sender<br/>(Phone / Tablet)"]
   end
 
-  subgraph Edge["Single-Container Production Runtime (Docker / Railway)"]
-    API["FastAPI + Uvicorn (1 Worker)<br/>Auth · RBAC · Static SPA · Security Headers"]
-    HUB["Remote Vision Hub<br/>(Authenticated WSS Signaling)"]
-    LV["Strict Liveness V2 Store<br/>(7-State Machine · Anti-Replay · Active Challenges)"]
-    AI["CPU AI Engine (OpenCV DNN)<br/>YuNet -> SFace 128-D -> MiniFASNetV2 + V1SE"]
+  subgraph Server["Single-Container Backend (FastAPI + Uvicorn)"]
+    Guard["Production Boundary<br/>HTTPS · TrustedHost · RBAC · CSRF"]
+    WS["RemoteVisionHub<br/>(WSS Signaling)"]
+    AI["FaceEngine (OpenCV DNN CPU)<br/>YuNet -> SFace -> MiniFASNetV2/V1SE"]
+    Gate["Strict Liveness V2<br/>7-State Machine & Anti-Replay"]
   end
 
   subgraph Storage["Persistent Volume (/data)"]
-    DB[("SQLite Database<br/>attendance.sqlite3")]
-    IMG[("AES-256-GCM Face Store<br/>*.face-images/")]
-    BAK[("Encrypted Snapshots<br/>backups/*/backup.enc")]
+    SQLite[("SQLite DB<br/>attendance.sqlite3")]
+    Photos[("Encrypted Face Store<br/>AES-256-GCM")]
+    Snap[("Startup Snapshots<br/>HKDF v2 backup.enc")]
   end
 
-  UI -- "HTTPS /api/* (Same-Origin)" --> API
-  RC -- "WebRTC Video (STUN / TURN)" --> UI
-  UI <-- "WSS Signaling" --> HUB
-  RC <-- "WSS Signaling" --> HUB
-  API --> AI
-  AI --> LV
-  LV -- "Fail-Closed Proof" --> API
-  API --> DB
-  API --> IMG
-  API -. "Startup Snapshot" .-> BAK
+  Web -- "HTTPS /api/*" --> Guard
+  Sender -- "WebRTC Video (STUN/TURN)" --> Web
+  Web <-- "WSS Signaling" --> WS
+  Sender <-- "WSS Signaling" --> WS
+  Guard --> AI
+  AI --> Gate
+  Gate -- "Verified Proof" --> Guard
+  Guard --> SQLite
+  Guard --> Photos
+  Guard -. "Pre-migration Backup" .-> Snap
 ```
 
 ---
@@ -146,202 +113,243 @@ flowchart LR
 ## Project Structure
 
 ```text
-.
-├── ai_engine/                  # CPU-native CV & Anti-Spoofing engine
-│   ├── config.py               # Model paths, thresholds, enrollment/detection config
-│   ├── detector.py             # YuNet face detector + 5 facial landmarks
-│   ├── recognizer.py           # SFace 128-D embedding extraction
-│   ├── enrollment.py           # 1-5 photo quality & consistency verification
-│   ├── liveness.py             # MiniFASNetV2/V1SE ONNX PAD, EAR blink, head pose, quality
-│   ├── pipeline.py             # Thread-safe singleton FaceEngine
-│   ├── fetch_models.py         # SHA-256 verified ONNX weight downloader
-│   └── tests/                  # AI unit, pipeline & security evaluation tests
-├── backend/                    # FastAPI application & biometric persistence
+Attendix/
+├── ai_engine/                  # Module AI chạy thuần CPU (không lưu trạng thái giữa các request)
+│   ├── config.py               # Đường dẫn model, ngưỡng nhận diện và tham số kiểm tra chất lượng
+│   ├── detector.py             # Phát hiện khuôn mặt & 5 landmark (YuNet)
+│   ├── recognizer.py           # Trích xuất vector đặc trưng 128-D (SFace)
+│   ├── enrollment.py           # Kiểm tra chất lượng & độ nhất quán bộ 1–5 ảnh đăng ký
+│   ├── liveness.py             # MiniFASNetV2/V1SE ONNX PAD, EAR blink, ước lượng góc đầu, chất lượng ảnh
+│   ├── pipeline.py             # Facade FaceEngine (Singleton + thread-safe lock)
+│   ├── fetch_models.py         # Tải và xác thực kích thước + SHA-256 cho cả 4 tệp ONNX
+│   └── tests/                  # Unit Test và kiểm thử đánh giá bảo mật AI
+├── backend/                    # Dịch vụ FastAPI, Business Logic và lớp lưu trữ
 │   ├── app/
-│   │   ├── main.py             # Local FastAPI entrypoint & router registration
-│   │   ├── production.py       # Hardened HTTPS/WSS production entrypoint
-│   │   ├── production_config.py# Fail-closed volume, key & hostname validation
-│   │   ├── models.py           # SQLAlchemy ORM schema & audit tables
-│   │   ├── security.py         # scrypt hashing, session store, CSRF/origin & rate limits
-│   │   ├── face_crypto.py      # AES-256-GCM image & embedding encryption
-│   │   ├── storage_backup.py   # Volume lock & startup encrypted snapshot creator
-│   │   ├── restore_backup.py   # Verified snapshot decryption & account reconciliation
-│   │   ├── routers/            # REST & WebSocket routers (attendance, remote_vision, face_ai, ...)
-│   │   └── services/           # Business logic (attendance, liveness, remote_vision, management, ...)
-│   ├── requirements.txt        # Backend runtime dependencies
-│   └── tests/                  # Security, liveness, Remote Vision, analytics & production tests
-├── frontend/                   # React 19 + Vite 8 + Tailwind CSS 4 SPA
-│   ├── public/                 # Static branding assets (attendix-logo.svg, qnu-logo.png, theme-init.js)
+│   │   ├── main.py             # Entrypoint phát triển cục bộ
+│   │   ├── production.py       # Entrypoint Production (HTTPS, CSP, HSTS, TrustedHost, SPA tĩnh)
+│   │   ├── production_config.py# Kiểm tra biến môi trường fail-closed cho Railway / Cloud Run
+│   │   ├── models.py           # Lược đồ SQLAlchemy ORM và các bảng audit
+│   │   ├── security.py         # scrypt, quản lý phiên, rate limiting, chống CSRF
+│   │   ├── face_crypto.py      # Mã hóa / giải mã AES-256-GCM cho ảnh và embedding
+│   │   ├── storage_backup.py   # Khóa volume và tạo snapshot mã hóa khi khởi động
+│   │   ├── restore_backup.py   # Xác minh integrity và đối soát phục hồi bản sao lưu
+│   │   ├── routers/            # Định tuyến RESTful API và WebSocket
+│   │   └── services/           # Tầng Business Logic (attendance, liveness, remote_vision, management...)
+│   ├── requirements.txt        # Dependencies môi trường chạy Backend
+│   └── tests/                  # Kiểm thử bảo mật, Liveness, Remote Vision, Dashboard và Production
+├── frontend/                   # Giao diện React SPA (Vite 8 + Tailwind CSS 4)
+│   ├── public/                 # Tài nguyên tĩnh (attendix-logo.svg, qnu-logo.png, theme-init.js)
 │   ├── src/
-│   │   ├── components/         # UI design system, AppLayout, AuthLayout, attendance & dashboard widgets
-│   │   ├── hooks/              # Camera lifecycle, WebRTC Remote Vision, theme & remote query hooks
+│   │   ├── components/         # Design System UI, AppLayout, AuthLayout, Command Center & Dashboard
+│   │   ├── hooks/              # Quản lý vòng đời camera, WebRTC Remote Vision, theme và gọi API
 │   │   ├── pages/              # Dashboard, Attendance, Students, Classes, History, FrameTest, RemoteCameraSender
-│   │   ├── styles/             # Semantic CSS tokens (Academic Navy & Obsidian), layout & page styles
-│   │   └── utils/              # Liveness, Remote Vision, sound chime, face upload & analytics helpers
-│   └── tests/                  # Node.js unit test suites (9 suites)
-├── docs/                       # Architecture, UI phases, Remote Vision & deployment runbooks
-├── scripts/                    # Local helper scripts & release packaging
-├── Dockerfile                  # Multi-stage production container (Node 22 + Python 3.12)
-├── railway.json                # Railway deploy, healthcheck & graceful drain configuration
-├── .env.example                # Documented environment configuration template
-└── SECURITY_AUDIT.md           # Security posture & biometric limitations
+│   │   ├── styles/             # Semantic CSS tokens (Academic Navy / Obsidian), layout và pages
+│   │   └── utils/              # Xử lý liveness, âm thanh chime, chuẩn hóa ảnh mobile, phân tích dữ liệu
+│   └── tests/                  # 9 bộ Unit Test bằng Node.js
+├── docs/                       # Tài liệu kiến trúc, UI/UX, Remote Vision và hướng dẫn triển khai
+├── scripts/                    # Script hỗ trợ chạy cục bộ và kiểm tra gói phát hành
+├── Dockerfile                  # Build đa tầng (Node 22 + Python 3.12 + tải model ONNX có kiểm SHA-256)
+├── railway.json                # Cấu hình triển khai Railway, health check và graceful drain
+├── .env.example                # Mẫu biến môi trường an toàn
+├── DEPLOYMENT.md               # Nhật ký và hướng dẫn vận hành triển khai
+└── SECURITY_AUDIT.md           # Báo cáo đánh giá bảo mật và giới hạn sinh trắc học
 ```
 
 ---
 
-## Prerequisites
+## Getting Started
+
+### Prerequisites
 
 - **Python:** `3.12` – `3.14`
-- **Node.js:** `>= 22.12` *(or `^20.19.0`)* with `npm`
-- **Git** (for cloning and updates)
-- **OS:** Windows (PowerShell scripts included), macOS, or Linux
+- **Node.js:** `>= 22.12` *(hoặc `^20.19.0`)* kèm `npm`
+- **Git**
 
----
+### Installation
 
-## Installation & Setup
-
-### 1. Clone the Repository
+1. Clone repository về máy:
 
 ```bash
 git clone https://github.com/XuanTrong010/Attendix.git
 cd Attendix
 ```
 
-### 2. Configure Environment & Python Virtual Environment
-
-**Windows (PowerShell):**
+2. Tạo môi trường ảo Python và cài đặt dependencies cho Backend và AI Engine:
 
 ```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Windows (PowerShell)
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt -r .\ai_engine\requirements.txt
 ```
 
-**macOS / Linux:**
-
 ```bash
-[ -f .env ] || cp .env.example .env
+# macOS / Linux
 python3 -m venv .venv
 ./.venv/bin/python -m pip install -r backend/requirements.txt -r ai_engine/requirements.txt
 ```
 
-### 3. Download & Verify AI Models (SHA-256 Checked)
-
-Downloads **YuNet**, **SFace**, **MiniFASNetV2**, and **MiniFASNetV1SE** ONNX weights from official repositories and verifies exact file size and SHA-256 checksums:
+3. Tải và xác thực SHA-256 cho 4 mô hình ONNX (YuNet, SFace, MiniFASNetV2, MiniFASNetV1SE):
 
 ```powershell
 .\.venv\Scripts\python.exe -m ai_engine.fetch_models --directory backend/data/ai-models
 ```
 
-### 4. Bootstrap Admin Account & Biometric Encryption Key
+4. Cài đặt dependencies cho Frontend:
 
-```powershell
-# Creates the initial admin account interactively (scrypt hash stored in SQLite)
-.\.venv\Scripts\python.exe -m backend.app.setup_security
-
-# Generates a 64-hex AES-256-GCM key for encrypted face images & embeddings
-.\.venv\Scripts\python.exe -m backend.app.setup_security --face-key
-```
-
-> **Important:** Back up `FACE_DATA_KEY` securely outside the database volume. Changing or losing the key makes existing encrypted face images and embeddings unreadable.
-
-### 5. Install Frontend Dependencies
-
-```powershell
+```bash
 cd frontend
 npm ci
 cd ..
 ```
 
-### 6. Run Locally
+### Configuration
 
-**Option A — Two-terminal development workflow:**
+Sao chép tệp mẫu `.env.example` thành `.env` tại thư mục gốc và khởi tạo tài khoản quản trị cùng khóa mã hóa sinh trắc học:
 
 ```powershell
-# Terminal 1: FastAPI backend (http://127.0.0.1:8000)
+Copy-Item .env.example .env
+
+# Tạo tài khoản Admin đầu tiên (nhập mật khẩu ẩn, lưu hash scrypt vào SQLite)
+.\.venv\Scripts\python.exe -m backend.app.setup_security
+
+# Sinh khóa AES-256-GCM 64 ký tự hex (FACE_DATA_KEY) để mã hóa ảnh & embedding
+.\.venv\Scripts\python.exe -m backend.app.setup_security --face-key
+```
+
+> Lưu `FACE_DATA_KEY` tách biệt với thư mục sao lưu. Không thay đổi khóa khi hệ thống đã có dữ liệu khuôn mặt và tuyệt đối không commit tệp `.env` lên Git.
+
+Các biến môi trường chính trong [`.env.example`](.env.example):
+
+| Variable | Example / Default | Description |
+| :--- | :--- | :--- |
+| `DATABASE_PATH` | `backend/data/attendance.sqlite3` | Đường dẫn SQLite (trên Production đặt `/data/attendance.sqlite3` trong volume bền vững) |
+| `FACE_DATA_KEY` | `<64-hex-characters>` | Khóa mã hóa AES-256-GCM cho ảnh, embedding và backup v2 |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Origin được phép gọi API (Production tự động khóa theo `PUBLIC_HOSTNAME`) |
+| `PUBLIC_HOSTNAME` | `attendix-production.up.railway.app` | Hostname Production chính xác (hoặc tự lấy từ `RAILWAY_PUBLIC_DOMAIN`) |
+| `ADMIN_COOKIE_SECURE` | `0` *(local)* / `1` *(production)* | Bật cờ `Secure` cho session cookie trên HTTPS |
+| `FACE_RECOGNITION_THRESHOLD` | `0.363` | Ngưỡng tương đồng cosine của mô hình SFace |
+| `LIVENESS_MODE` | `enforced` | Chế độ kiểm tra Liveness: `off`, `advisory`, `enforced` |
+| `REMOTE_VISION_ENABLED` | `true` | Bật/tắt tính năng camera từ xa qua WebRTC |
+| `REMOTE_VISION_STUN_URLS` | `stun:stun.l.google.com:19302,...` | Danh sách máy chủ STUN cho kết nối ICE |
+| `REMOTE_VISION_CLOUDFLARE_TURN_KEY_ID` | *(tùy chọn)* | Key ID cho Cloudflare Realtime TURN khi kết nối khác mạng |
+| `REMOTE_VISION_CLOUDFLARE_TURN_API_TOKEN` | *(tùy chọn)* | API Token của Cloudflare Realtime TURN (chỉ lưu ở Backend) |
+
+### Run Project
+
+#### Development Mode
+
+Khởi chạy trên hai cửa sổ terminal:
+
+```powershell
+# Terminal 1 — FastAPI Backend (http://127.0.0.1:8000)
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
 
-# Terminal 2: Vite frontend (http://localhost:5173)
+# Terminal 2 — Vite Frontend (http://localhost:5173)
 cd frontend
 npm run dev
 ```
 
-**Option B — Single-command Windows launcher:**
+Hoặc chạy nhanh bằng một lệnh trên Windows PowerShell:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-campuscheck-local.ps1
-# Stop cleanly from another PowerShell window:
+# Dừng dịch vụ an toàn từ cửa sổ PowerShell khác:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\stop-campuscheck-local.ps1
 ```
 
-Open **http://localhost:5173** in your browser. Local Swagger UI is available at **http://127.0.0.1:8000/docs** (automatically disabled in production).
+Truy cập ứng dụng tại **`http://localhost:5173`** và tài liệu OpenAPI cục bộ tại **`http://127.0.0.1:8000/docs`**.
+
+#### Production Mode
+
+Ở môi trường Production (Docker / Railway), bản build tĩnh `frontend/dist` được đóng gói sẵn và phục vụ cùng origin qua entrypoint bảo mật:
+
+```bash
+docker build -t attendix:local .
+```
+
+Container khởi chạy bằng lệnh `python -m backend.app.production` trên `0.0.0.0:$PORT` (mặc định `8080`) và yêu cầu gắn Persistent Volume thực tế tại `/data`.
 
 ---
 
-## Usage Guide
+## Usage
 
-1. **Academic Setup (Admin):** Sign in and create Majors, Cohorts, Subjects, and Classes under **Lớp sinh hoạt**, then add students individually or via `.xlsx` Excel import (`student_code`, `full_name`, `major`, `cohort`, `class_code`).
-2. **Account & Biometric Approval (Admin / Student):**
-   - Students register at `/dang-ky` and check status at `/trang-thai-dang-ky`. Admins approve/reject registrations under **Duyệt tài khoản**.
-   - Active students enroll 1–5 face photos under **Đăng ký khuôn mặt** after providing biometric consent. Admins verify and approve face profiles under **Duyệt khuôn mặt** (approvals expire after 180 days; students can withdraw consent and delete biometric data at any time).
-3. **Lecturer Assignment (Admin):** Create lecturer accounts under **Tài khoản** and assign specific classes. Lecturers can only access and take attendance for classes explicitly assigned to them in the database.
-4. **Live Attendance Session (Admin / Lecturer):**
-   - Open **Điểm danh**, select Class and Subject, configure late threshold and stability window, and start the session.
-   - Choose **Camera máy tính** (local webcam) or **Camera từ xa** (generate QR / 6-digit code, scan on smartphone, approve device).
-   - **Strict Liveness V2** (`enforced` by default) verifies real human presence via MiniFASNetV2/V1SE + temporal dynamics or Active Challenges before proposing attendance (3 stable verified frames).
-   - Finish the session, review/adjust any pending or flagged rows, click **Xác nhận và lưu**, and export official results to CSV from **Lịch sử**.
-
----
-
-## Configuration
-
-All configuration is driven by environment variables (see [`.env.example`](.env.example) for the complete reference). Never commit `.env` or secret values to Git, and never prefix secrets with `VITE_`.
-
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `DATABASE_PATH` | `backend/data/attendance.sqlite3` | SQLite database file path (must be `/data/attendance.sqlite3` inside persistent volume in production) |
-| `FACE_DATA_KEY` | *(required for AI)* | 64-character hex AES-256-GCM key used to encrypt face images, embeddings, and HKDF backups |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed browser origins (auto-locked to `https://<PUBLIC_HOSTNAME>` in production) |
-| `PUBLIC_HOSTNAME` | *(or `RAILWAY_PUBLIC_DOMAIN`)* | Exact production hostname without scheme/port; drives TrustedHost, CORS, and WebSocket origins |
-| `ADMIN_COOKIE_SECURE` | `0` (`1` in production) | Enforces HTTPS-only `Secure` session cookies |
-| `FACE_RECOGNITION_THRESHOLD` | `0.363` | SFace cosine similarity matching threshold (`[-1, 1]`) |
-| `ATTENDANCE_UTC_OFFSET_MINUTES` | `420` | Display timezone offset in minutes (default `420` = UTC+7) |
-| `LIVENESS_ENABLED` | `true` | Master toggle for Hybrid / Strict Liveness V2 |
-| `LIVENESS_MODE` | `enforced` | Liveness enforcement policy: `off`, `advisory`, or `enforced` (fail-closed) |
-| `PASSIVE_LIVENESS_ENABLED` | `true` | Enables MiniFASNetV2/V1SE + signal-level Passive PAD |
-| `ACTIVE_LIVENESS_ENABLED` | `true` | Enables server-verified Active Challenge-Response |
-| `REMOTE_VISION_ENABLED` | `true` | Master toggle / kill switch for wireless Remote Camera V2 |
-| `REMOTE_VISION_PAIRING_TTL_SECONDS` | `300` | Expiry duration (seconds) for QR / 6-digit pairing tokens |
-| `REMOTE_VISION_STUN_URLS` | `stun:stun.l.google.com:19302,...` | Comma-separated STUN servers for WebRTC ICE negotiation |
-| `REMOTE_VISION_CLOUDFLARE_TURN_KEY_ID` | *(optional)* | Cloudflare Realtime TURN key ID for cross-network NAT traversal |
-| `REMOTE_VISION_CLOUDFLARE_TURN_API_TOKEN` | *(optional)* | Cloudflare Realtime TURN API token (server-side secret only) |
+1. **Khởi tạo dữ liệu đào tạo (`Admin`):** Đăng nhập vào trang quản trị, tạo Ngành, Khóa, Môn học và Lớp sinh hoạt. Thêm sinh viên thủ công hoặc nhập hàng loạt từ tệp `.xlsx` (hỗ trợ tối đa 1.000 dòng, có bước xem trước lỗi theo từng dòng).
+2. **Duyệt tài khoản & Hồ sơ khuôn mặt (`Admin` / `Student`):**
+   - Sinh viên đăng ký tại `/dang-ky` và theo dõi kết quả tại `/trang-thai-dang-ky`; Admin duyệt đơn lẻ hoặc hàng loạt trong **Duyệt tài khoản**.
+   - Sinh viên đã kích hoạt vào **Đăng ký khuôn mặt**, đọc và xác nhận đồng ý xử lý sinh trắc học, tải hoặc chụp 1–5 ảnh rõ mặt; Admin đối chiếu và phê duyệt trong **Duyệt khuôn mặt**.
+3. **Điểm danh trực tiếp (`Admin` / `Lecturer`):**
+   - Mở **Điểm danh**, chọn lớp, môn học và tạo buổi học.
+   - Chọn **Camera máy tính** hoặc chuyển sang **Camera từ xa** để tạo mã QR / mã 6 chữ số kết nối điện thoại.
+   - Hệ thống tự động kiểm tra chất lượng khuôn mặt, chạy MiniFASNet Anti-Spoofing và yêu cầu thử thách chủ động nếu cần trước khi đề xuất điểm danh (3 frame đạt liên tiếp).
+4. **Xác nhận & Báo cáo:** Kết thúc buổi học để rà soát danh sách đề xuất, điều chỉnh thủ công nếu có trường hợp ngoại lệ, bấm **Xác nhận và lưu** và tải báo cáo CSV từ mục **Lịch sử**.
 
 ---
 
 ## API Documentation
 
-All backend endpoints are served under `/api` (with WebSocket signaling at `/api/remote-vision/ws` and `/ws/remote-vision`). Interactive OpenAPI/Swagger documentation is available locally at `/api/docs` or `/docs` and automatically stripped in production.
+Toàn bộ API được phục vụ dưới tiền tố `/api` (WebSocket tại `/api/remote-vision/ws` và `/ws/remote-vision`). Trên Production, các endpoint tài liệu tương tác (`/docs`, `/redoc`, `/openapi.json`) tự động bị vô hiệu hóa để giảm bề mặt tấn công.
 
-| Domain | Key Endpoints | Auth / Role |
-| :--- | :--- | :--- |
-| **Health & Status** | `GET /api/health`, `GET /api/liveness/public-status`, `GET /api/remote-vision/public-status`, `GET /api/health/ai` | Public (except `/health/ai`: Admin/Lecturer) |
-| **Authentication** | `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`, `POST /api/auth/register`, `POST /api/auth/registration-status` | Public / Session Cookie |
-| **Academic & Students** | `/api/majors`, `/api/cohorts`, `/api/subjects`, `/api/classes`, `/api/students` (CRUD, soft delete, trash, restore), `/api/students/import/preview`, `/api/students/import/confirm` | Admin / Scoped Lecturer |
-| **Accounts & Reviews** | `/api/accounts/teachers`, `/api/accounts/registrations`, `/api/accounts/class-requests`, `/api/face-reviews` | Admin / Scoped Lecturer / Student |
-| **Face Enrollment & AI** | `/api/students/{id}/face-images`, `/api/students/{id}/face-registration`, `POST /api/classes/{id}/face-recognition/test`, `POST /api/liveness/test-challenge`, `POST /api/liveness/test-frame` | Owner Student / Admin |
-| **Live Attendance & Liveness** | `/api/attendance/sessions`, `POST /api/attendance/sessions/{id}/actions`, `POST /api/attendance/sessions/{id}/frames`, `PUT /api/attendance/sessions/{id}/liveness-mode`, `POST /api/attendance/sessions/{id}/liveness-challenge`, `POST /api/attendance/sessions/{id}/liveness-manual-verify`, `PUT /api/attendance/sessions/{id}/results`, `GET /api/attendance/sessions/{id}/csv` | Admin / Assigned Lecturer |
-| **Remote Vision V2** | `POST /api/remote-vision/pairings`, `POST /api/remote-vision/pairings/join`, `POST /api/remote-vision/pairings/{id}/approve`, `POST /api/remote-vision/pairings/{id}/disconnect`, `GET /api/remote-vision/ice-config`, `WS /api/remote-vision/ws` | Admin / Assigned Lecturer / Paired Sender Credential |
-| **Analytics Dashboard** | `GET /api/dashboard/overview` | Admin / Assigned Lecturer |
+- **Authentication:** Xác thực qua session cookie (`campuscheck_session`) với cờ `HttpOnly`, `SameSite=strict` và `Secure` (trên HTTPS). Các thao tác ghi (`POST`, `PUT`, `DELETE`) kiểm tra nghiêm ngặt Origin/Referer chống CSRF.
+- **Error Handling:** Mọi lỗi trả về định dạng JSON thống nhất:
+
+```json
+{
+  "error": {
+    "code": "authentication_required",
+    "message": "Hãy đăng nhập để tiếp tục."
+  }
+}
+```
+
+Các mã HTTP chuẩn gồm `401` (chưa đăng nhập), `403` (không đủ quyền hoặc sai origin), `404` (không tìm thấy), `409` (xung đột trạng thái/phiên bản), `422` (dữ liệu không hợp lệ) và `429` (vượt giới hạn tần suất).
+
+### Key Endpoints
+
+| Endpoint | Method | Auth / Role | Purpose |
+| :--- | :---: | :--- | :--- |
+| `/api/health` | `GET` | Public | Kiểm tra trạng thái máy chủ và kết nối SQLite |
+| `/api/liveness/public-status` | `GET` | Public | Trạng thái cấu hình Liveness (`mode`, `pad_model_ready`) |
+| `/api/remote-vision/public-status` | `GET` | Public | Kiểm tra tính năng Remote Vision có đang bật |
+| `/api/auth/login`, `/api/auth/logout`, `/api/auth/session` | `POST` / `GET` | Public / Session | Đăng nhập, đăng xuất và kiểm tra phiên hiện tại |
+| `/api/auth/register`, `/api/auth/registration-status` | `POST` | Public | Sinh viên tự đăng ký và tra cứu trạng thái phê duyệt |
+| `/api/dashboard/overview` | `GET` | Admin / Lecturer | Thống kê KPI, biểu đồ cột xu hướng chuyên cần, phân bố & hoạt động gần đây |
+| `/api/classes`, `/api/students`, `/api/students/import/*` | `GET` / `POST` / `PUT` / `DELETE` | Admin / Scoped Lecturer | Quản lý lớp, sinh viên, xóa mềm/khôi phục và nhập Excel |
+| `/api/students/{id}/face-images`, `/api/students/{id}/face-registration` | `GET` / `POST` / `DELETE` | Owner Student / Admin | Tải 1–5 ảnh sinh trắc học và xử lý trích xuất embedding |
+| `/api/attendance/sessions/{id}/frames` | `POST` | Admin / Assigned Lecturer | Gửi frame JPEG nhận diện + xác minh Strict Liveness V2 |
+| `/api/attendance/sessions/{id}/liveness-mode` | `PUT` | Admin / Assigned Lecturer | Chuyển chế độ Liveness (`off` / `advisory` / `enforced`) |
+| `/api/attendance/sessions/{id}/liveness-challenge` | `POST` | Admin / Assigned Lecturer | Phát thử thách Active Liveness một lần phía máy chủ |
+| `/api/attendance/sessions/{id}/results`, `/api/attendance/sessions/{id}/csv` | `PUT` / `GET` | Admin / Assigned Lecturer | Lưu kết quả chính thức và xuất tệp CSV |
+| `/api/remote-vision/pairings*`, `/api/remote-vision/ws` | `POST` / `GET` / `WS` | Admin / Lecturer / Paired Sender | Ghép nối QR/mã 6 chữ số, phê duyệt thiết bị và signaling WebRTC |
+| `/api/classes/{id}/face-recognition/test`, `/api/liveness/test-frame` | `POST` | Admin | Kiểm thử nhận diện ảnh tĩnh và Active Liveness trực tiếp (không ghi điểm danh) |
+
+Ví dụ kiểm tra trạng thái Liveness trên môi trường đang chạy:
+
+```bash
+curl -s https://attendix-production.up.railway.app/api/liveness/public-status
+```
+
+```json
+{
+  "enabled": true,
+  "mode": "enforced",
+  "model_version": "attendix-strict-liveness-v2",
+  "pad_model_version": "minifasnet-v2-v1se-ensemble-v2",
+  "pad_model_ready": true
+}
+```
 
 ---
 
-## Testing & Verification
+## Testing & Deployment
 
-Install test dependencies (`backend/requirements-test.txt`) and run isolated test suites:
+### Running Tests & Build
+
+Cài đặt dependencies kiểm thử (`backend/requirements-test.txt`) và chạy từng nhóm test độc lập để đảm bảo cách ly SQLite fixture:
 
 ```powershell
-# Backend & AI Engine tests (run modules separately to isolate SQLite fixtures)
 .\.venv\Scripts\python.exe -m pip install -r .\backend\requirements-test.txt
+
+# Backend & AI Engine tests
 .\.venv\Scripts\python.exe -m pytest backend/tests/test_hybrid_liveness.py -q
 .\.venv\Scripts\python.exe -m pytest backend/tests/test_remote_vision.py -q
 .\.venv\Scripts\python.exe -m pytest backend/tests/test_dashboard_analytics.py -q
@@ -351,52 +359,49 @@ Install test dependencies (`backend/requirements-test.txt`) and run isolated tes
 .\.venv\Scripts\python.exe -m unittest backend.tests.test_face_security -v
 .\.venv\Scripts\python.exe -m pytest ai_engine/tests -ra
 
-# Frontend production build & all 9 Node.js unit test suites
+# Frontend production build & 9 Node.js Unit Test suites
 cd frontend
 npm run build
 Get-ChildItem tests\*.mjs | ForEach-Object { node $_.FullName }
 cd ..
 ```
 
----
+### Deployment
 
-## Deployment & Security
+Dự án được cấu hình sẵn để triển khai bằng [`Dockerfile`](Dockerfile) và [`railway.json`](railway.json) trên Railway:
 
-- **Containerized Railway Deployment:** Built via multi-stage [`Dockerfile`](Dockerfile) and configured in [`railway.json`](railway.json) (`python -m backend.app.production`, `1 replica`, `overlapSeconds: 0`, `drainingSeconds: 65`, `/api/health` startup check). Requires a mounted persistent volume at `/data`; the server fails closed if `/data` is missing or ephemeral.
-- **Security Hardening:** Production enforces HTTPS redirect, HSTS, strict CSP (`connect-src 'self' wss:`), `X-Frame-Options: DENY`, `TrustedHostMiddleware`, same-origin CSRF checks, and encrypted startup volume snapshots.
-- **Biometric & Anti-Spoofing Limitations:** While MiniFASNetV2/V1SE combined with Active Challenges and anti-replay checks significantly mitigates printed photo, phone screen, and frozen video attacks, no CPU-only 2D anti-spoofing system guarantees absolute immunity against high-end 3D masks, real-time deepfakes, or virtual camera injection. See [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) and [`docs/security-setup.md`](docs/security-setup.md) for full details.
-- **Additional Documentation:**
-  - [Production Deployment Log & Architecture](DEPLOYMENT.md)
-  - [Railway Account Migration Runbook](docs/deployment/railway-migration.md)
-  - [Remote Vision V2 Architecture & Protocol](docs/remote-vision/architecture.md)
-  - [AI Contract Specification](shared/ai_contract.md)
+- **Build:** Multi-stage Docker build (build React SPA bằng Node 22, cài Python 3.12 và tải xác thực SHA-256 4 mô hình ONNX).
+- **Runtime:** 1 replica (`numReplicas: 1`), lệnh khởi động `python -m backend.app.production`, health check tại `GET /api/health` (timeout `180s`), bắt buộc gắn Persistent Volume tại `/data` và thiết lập các Railway Variables bảo mật (`FACE_DATA_KEY`, `DATABASE_PATH`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`).
+- Xem chi tiết quy trình vận hành, sao lưu/phục hồi và chuyển tài khoản Railway tại [`DEPLOYMENT.md`](DEPLOYMENT.md) và [`docs/deployment/railway-migration.md`](docs/deployment/railway-migration.md).
+
+> **Lưu ý về giới hạn kỹ thuật:** Hệ thống Anti-Spoofing 2D chạy trên CPU giúp giảm thiểu đáng kể rủi ro từ ảnh in, ảnh hiển thị trên màn hình điện thoại và video phát lại, nhưng không cam kết miễn nhiễm tuyệt đối với mặt nạ 3D cao cấp, deepfake tương tác độ phân giải cao hoặc tấn công chèn camera ảo. Chi tiết được ghi nhận đầy đủ trong [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md).
 
 ---
 
 ## Contributing
 
-Contributions, bug reports, and architecture suggestions are welcome:
+Mọi đóng góp sửa lỗi hoặc cải thiện kiến trúc đều được hoan nghênh:
 
-1. Fork the repository and create a dedicated feature branch (`git checkout -b feat/your-feature`).
-2. Follow existing backend/frontend conventions and avoid committing `.env`, SQLite files, model binaries, or real biometric photos.
-3. Run the relevant backend `pytest` / `unittest` suites and `npm run build` + `frontend/tests/*.mjs`.
-4. Open a Pull Request describing the problem, technical approach, and verification results.
+1. Fork repository và tạo nhánh làm việc riêng (`git checkout -b feat/ten-tinh-nang`).
+2. Giữ nguyên quy ước cấu trúc mã nguồn, không commit `.env`, tệp SQLite, khóa mã hóa hoặc ảnh khuôn mặt thật.
+3. Chạy build frontend và các bộ Unit Test liên quan trước khi mở Pull Request mô tả rõ phạm vi thay đổi.
 
 ---
 
 ## License
 
-No repository-wide open-source `LICENSE` file is currently included in this project (**All Rights Reserved** by the author unless explicitly stated otherwise).
+Repository hiện chưa đính kèm tệp `LICENSE` mã nguồn mở (**All Rights Reserved** — mọi quyền được bảo lưu bởi tác giả trừ khi có thỏa thuận khác).
 
-Third-party pretrained AI models downloaded by `ai_engine.fetch_models` remain under their respective upstream licenses:
-- **YuNet** (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo) — MIT License
-- **SFace** (`face_recognition_sface_2021dec.onnx`, OpenCV Zoo) — Apache License 2.0
-- **MiniFASNetV2 & MiniFASNetV1SE** (Minivision Silent-Face-Anti-Spoofing ONNX) — Apache License 2.0
+Các mô hình AI tiền huấn luyện được tải tự động qua `ai_engine.fetch_models` tuân theo giấy phép gốc của nhà phát hành:
+
+- **YuNet** (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo) — MIT License.
+- **SFace** (`face_recognition_sface_2021dec.onnx`, OpenCV Zoo) — Apache License 2.0.
+- **MiniFASNetV2 & MiniFASNetV1SE** (Minivision Silent-Face-Anti-Spoofing ONNX) — Apache License 2.0.
 
 ---
 
-## Author & Contact
+## Author
 
-- **Author:** [XuanTrong010](https://github.com/XuanTrong010)
+- **GitHub:** [XuanTrong010](https://github.com/XuanTrong010)
 - **Repository:** [https://github.com/XuanTrong010/Attendix](https://github.com/XuanTrong010/Attendix)
 - **Live Demo:** [https://attendix-production.up.railway.app/](https://attendix-production.up.railway.app/)

@@ -1,3 +1,4 @@
+import os
 import unicodedata
 
 from sqlalchemy import create_engine, event, text
@@ -27,6 +28,11 @@ def enable_sqlite_foreign_keys(connection, _record):
     cursor = connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys = ON")
+        if os.getenv("STORAGE_LOCK_MODE", "").strip().lower() == "cloud_run_single_instance":
+            # Cloud Storage FUSE does not support WAL shared-memory mmap; DELETE + FULL guarantees atomic durability.
+            cursor.execute("PRAGMA journal_mode = DELETE")
+            cursor.execute("PRAGMA synchronous = FULL")
+            cursor.execute("PRAGMA busy_timeout = 5000")
     finally:
         cursor.close()
 

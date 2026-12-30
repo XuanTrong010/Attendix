@@ -1,0 +1,97 @@
+# Google Cloud Run Service Template — Attendix Parallel Deployment
+# IMPORTANT:
+# 1. Replace <PROJECT_ID>, <REGION>, <BUCKET_NAME>, <PUBLIC_HOSTNAME>, and <SERVICE_ACCOUNT_EMAIL>
+#    or deploy via deploy/cloud-run/deploy.ps1 / deploy/cloud-run/deploy.sh.
+# 2. Keep maxScale: "1" strictly because Attendix uses SQLite + in-memory sessions/WebRTC signaling/Liveness state.
+# 3. Uses a DEDICATED GCS bucket and DEDICATED Secret Manager secrets — ZERO sharing with Railway.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: attendix-cloudrun
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/launch-stage: BETA
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/sessionAffinity: "true"
+    spec:
+      serviceAccountName: <SERVICE_ACCOUNT_EMAIL>
+      containerConcurrency: 20
+      timeoutSeconds: 3600
+      containers:
+        - image: <REGION>-docker.pkg.dev/<PROJECT_ID>/attendix/attendix-app:latest
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          env:
+            - name: DATA_VOLUME_MOUNT_PATH
+              value: /data
+            - name: DATABASE_PATH
+              value: /data/attendance.sqlite3
+            - name: STORAGE_LOCK_MODE
+              value: cloud_run_single_instance
+            - name: PUBLIC_HOSTNAME
+              value: <PUBLIC_HOSTNAME>
+            - name: ADMIN_USERNAME
+              value: attendix-cr-admin
+            - name: ADMIN_COOKIE_SECURE
+              value: "1"
+            - name: AI_CPU_THREADS
+              value: "2"
+            - name: LIVENESS_ENABLED
+              value: "true"
+            - name: LIVENESS_MODE
+              value: enforced
+            - name: PASSIVE_LIVENESS_ENABLED
+              value: "true"
+            - name: ACTIVE_LIVENESS_ENABLED
+              value: "true"
+            - name: REMOTE_VISION_ENABLED
+              value: "true"
+            - name: FACE_DATA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: attendix-cloudrun-face-data-key
+                  key: latest
+            - name: ADMIN_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: attendix-cloudrun-admin-password-hash
+                  key: latest
+          volumeMounts:
+            - name: attendix-data
+              mountPath: /data
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 18
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: attendix-data
+          csi:
+            driver: gcsfuse.run.googleapis.com
+            readOnly: false
+            volumeAttributes:
+              bucketName: <BUCKET_NAME>
+              mountOptions: implicit-dirs

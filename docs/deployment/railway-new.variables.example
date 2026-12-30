@@ -1,0 +1,16 @@
+# Non-secret reference only. Add actual secrets yourself in Railway Variables.
+# Do not copy laptop .env. Omit PUBLIC_HOSTNAME to use the generated Railway domain.
+DATABASE_PATH=/data/attendance.sqlite3
+ADMIN_COOKIE_SECURE=1
+AI_CPU_THREADS=1
+OMP_NUM_THREADS=1
+OPENBLAS_NUM_THREADS=1
+ATTENDANCE_UTC_OFFSET_MINUTES=420
+REMOTE_VISION_ENABLED=true
+RAILWAY_DOCKERFILE_PATH=Dockerfile
+# Required user-entered secrets/identity (intentionally no values):
+# FACE_DATA_KEY
+# ADMIN_USERNAME
+# ADMIN_PASSWORD_HASH
+# Railway supplies PORT, RAILWAY_VOLUME_MOUNT_PATH and RAILWAY_PUBLIC_DOMAIN.
+# No K_SERVICE or Cloud Run storage overrides on Railway.

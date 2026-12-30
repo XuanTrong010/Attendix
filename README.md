@@ -77,7 +77,7 @@ Trong lớp học đại học quy mô lớn, điểm danh thủ công tốn th�
 >
 > *Repository hiện chưa lưu ảnh chụp màn hình tĩnh; quy trình xử lý cốt lõi của hệ thống AI và nhận diện được minh họa trực tiếp dưới đây theo đúng luồng mã nguồn thực tế.*
 
-### AI Face Recognition & Strict Liveness V2 Pipeline
+### AI Face Recognition 
 
 ```mermaid
 flowchart TD

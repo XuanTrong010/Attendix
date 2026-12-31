@@ -29,6 +29,7 @@ from .routers.management import classes, students
 from .routers.student_import import router as student_import_router
 from .security import AdminSecurity, ApiProtection, require_admin, require_roster_manager
 from .services.accounts import migrate_legacy_accounts
+from .services.demo import ensure_demo_environment
 from .services.ai_runtime import FaceRuntime
 from .services.face_images import prepare_storage
 from .face_access import require_face_owner
@@ -51,6 +52,7 @@ async def lifespan(app: FastAPI):
         secure_storage(settings.database_path, env_path=ENV_PATH if settings.database_path.is_relative_to(PROJECT_ROOT / 'backend/data') else None)
         init_db()
         migrate_legacy_accounts()
+        ensure_demo_environment()
         prepare_storage(cipher)
         app.state.face_cipher = cipher
         retention_task = asyncio.create_task(retention_worker())

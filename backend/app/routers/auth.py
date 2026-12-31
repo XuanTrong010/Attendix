@@ -6,6 +6,7 @@ from ..models import Account, Student
 from ..schemas.management import Code, Name
 from ..security import Authenticated, COOKIE_NAME, SESSION_SECONDS
 from ..services import accounts
+from ..services import demo as demo_service
 from .management import Db
 
 
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def session_view(active):
-    result = {"username": active.username, "role": active.role}
+    result = {"username": active.username, "role": active.role, "is_demo": bool(getattr(active, "is_demo", False))}
     if active.role == "teacher":
         result["legacy_roster"] = False
     return result
@@ -58,7 +59,11 @@ class PasswordInput(BaseModel):
 
 @router.get("/status")
 def auth_status(db: Db):
-    return {"configured": accounts.admin_exists(db)}
+    configured = accounts.admin_exists(db)
+    return {
+        "configured": configured,
+        "demo_autofill": demo_service.demo_autofill_payload(db) if configured else {"enabled": False},
+    }
 
 
 @router.post("/login")

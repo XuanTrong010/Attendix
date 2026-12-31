@@ -208,6 +208,12 @@ def detail(db, session_id, actor):
 
 
 def transition(db, session_id, values, actor):
+    if getattr(actor, "is_demo", False) and values.action == "finish":
+        raise ApiError(
+            403,
+            "demo_account_restricted",
+            "Tài khoản Demo không thể kết thúc hoặc ghi đè buổi điểm danh minh họa.",
+        )
     begin_write(db)
     session = get_session(db, session_id, actor)
     run = get_run(db, session_id)

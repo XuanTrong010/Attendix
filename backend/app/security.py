@@ -51,6 +51,7 @@ class Session:
     account_id: int | None = None
     credentials_version: int = 0
     legacy_roster: bool = False
+    is_demo: bool = False
 
 
 def login_key(value: str) -> str:
@@ -131,7 +132,8 @@ class AdminSecurity:
             if len(self.sessions) >= 1024:
                 del self.sessions[next(iter(self.sessions))]
             active = Session(current.username, current.role, now + SESSION_SECONDS, current.id,
-                             current.credentials_version, current.legacy_roster)
+                             current.credentials_version, current.legacy_roster,
+                             current.legacy_source == "demo")
             self.sessions[self.token_digest(token)] = active
         return token, active
 
@@ -172,6 +174,7 @@ def validate_actor(db, active: Session, roles=None):
 def require_session(request: Request) -> Session:
     from .database import SessionLocal
     from .models import Account
+    from .services.demo import is_demo_write_allowed
 
     security: AdminSecurity = request.app.state.admin_security
     token = request.cookies.get(COOKIE_NAME)
@@ -179,8 +182,15 @@ def require_session(request: Request) -> Session:
     if active:
         with SessionLocal() as db:
             account = db.get(Account, active.account_id)
+            is_demo_account = bool(account and account.legacy_source == "demo")
             if (account and account.status == "active" and account.credentials_version == active.credentials_version
-                    and account.role == active.role):
+                    and account.role == active.role and is_demo_account == active.is_demo):
+                if active.is_demo and request.method in WRITE_METHODS and not is_demo_write_allowed(request.method, request.url.path):
+                    raise ApiError(
+                        403,
+                        "demo_account_restricted",
+                        "Tài khoản Demo chỉ có quyền xem dữ liệu minh họa và trải nghiệm điểm danh thử; không thể thay đổi hoặc xóa dữ liệu hệ thống.",
+                    )
                 return active
         security.logout(token)
     raise ApiError(401, "authentication_required", "Hãy đăng nhập để tiếp tục.")

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Eye, EyeOff, LockKeyhole, RefreshCw, Terminal } from 'lucide-react'
 import { api, sessionExpiredEvent } from '../api.js'
@@ -77,12 +77,15 @@ function PasswordInput({
   placeholder,
   helperText,
   error,
+  value,
+  onChange,
 }) {
   const [visible, setVisible] = useState(false)
   const id = useId()
   const hintId = helperText ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined
+  const controlledProps = value !== undefined ? { value, onChange } : {}
 
   return (
     <div className="field ds-field">
@@ -104,6 +107,7 @@ function PasswordInput({
           placeholder={placeholder}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={describedBy}
+          {...controlledProps}
         />
         <button
           type="button"
@@ -193,9 +197,33 @@ export function AuthForm({ mode, onLogin, sessionNotice }) {
   const { busy, error, run, clearError } = useAction()
   const [notice, setNotice] = useState('')
   const [registrationStatus, setRegistrationStatus] = useState('')
+  const [loginUsername, setLoginUsername] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const userTouchedLoginRef = useRef(false)
+  const demoAppliedRef = useRef(false)
   const { title, description, button } = actions[mode]
   const configured = status.data?.configured
   const disabled = busy || configured === false
+
+  // Reset autofill guards cleanly when returning to the login tab
+  useEffect(() => {
+    if (mode === 'login') {
+      userTouchedLoginRef.current = false
+      demoAppliedRef.current = false
+    }
+  }, [mode])
+
+  // Auto-fill isolated Demo Account credentials on login screen without cookies, localStorage, or password manager.
+  // Never overwrites user input once edited, and never auto-submits.
+  useEffect(() => {
+    if (mode !== 'login') return
+    const demo = status.data?.demo_autofill
+    if (!demo?.enabled || !demo.username || !demo.password) return
+    if (userTouchedLoginRef.current || demoAppliedRef.current) return
+    setLoginUsername(demo.username)
+    setLoginPassword(demo.password)
+    demoAppliedRef.current = true
+  }, [mode, status.data])
 
   function submit(event) {
     event.preventDefault()
@@ -302,6 +330,7 @@ export function AuthForm({ mode, onLogin, sessionNotice }) {
 
           {mode === 'login' ? (
             <Input
+              key="login-username"
               label="Tên đăng nhập hoặc Email"
               name="username"
               placeholder="Nhập tên đăng nhập hoặc email sinh viên"
@@ -309,10 +338,16 @@ export function AuthForm({ mode, onLogin, sessionNotice }) {
               maxLength={254}
               required
               disabled={disabled}
+              value={loginUsername}
+              onChange={(event) => {
+                userTouchedLoginRef.current = true
+                setLoginUsername(event.target.value)
+              }}
               error={error?.fields?.username}
             />
           ) : (
             <Input
+              key={`${mode}-email`}
               label="Email"
               name="email"
               type="email"
@@ -326,12 +361,22 @@ export function AuthForm({ mode, onLogin, sessionNotice }) {
           )}
 
           <PasswordInput
+            key={`${mode}-password`}
             label="Mật khẩu"
             name="password"
             placeholder={mode === 'register' ? 'Tối thiểu 12 ký tự' : 'Nhập mật khẩu'}
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             minLength={mode === 'register' ? 12 : 1}
             disabled={disabled}
+            value={mode === 'login' ? loginPassword : undefined}
+            onChange={
+              mode === 'login'
+                ? (event) => {
+                    userTouchedLoginRef.current = true
+                    setLoginPassword(event.target.value)
+                  }
+                : undefined
+            }
             helperText={mode === 'register' ? 'Mật khẩu cần có ít nhất 12 ký tự.' : undefined}
             error={error?.fields?.password}
           />

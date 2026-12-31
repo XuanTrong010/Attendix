@@ -14,6 +14,7 @@ from ..account_guard import account_gate
 from ..schemas.attendance import ResultsInput, SessionAction, SettingsInput
 from ..security import MAX_LIVE_FRAME_BYTES, RosterManager, COOKIE_NAME, validate_actor
 from ..services import attendance as service
+from ..services.attendance_excel import EXCEL_MEDIA_TYPE, content_disposition_header, export_excel as build_attendance_excel
 from ..services.face_ai import recognize, verify_frame_registrations
 from ..services.liveness import liveness_store, record_audit_events
 from ..biometric_guard import biometric_gate
@@ -326,3 +327,16 @@ def save_results(session_id: PositiveId, body: ResultsInput, db: Db, actor: Rost
 def export_csv(session_id: PositiveId, db: Db, actor: RosterManager):
     return Response(service.export_csv(db, session_id, actor), media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="attendance-{session_id}.csv"'})
+
+
+@router.get("/sessions/{session_id}/excel")
+def export_excel(session_id: PositiveId, db: Db, actor: RosterManager):
+    content, filename = build_attendance_excel(db, session_id, actor)
+    return Response(
+        content,
+        media_type=EXCEL_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": content_disposition_header(filename),
+            "Cache-Control": "no-store",
+        },
+    )

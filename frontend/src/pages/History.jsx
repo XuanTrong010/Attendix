@@ -44,7 +44,7 @@ export default function AttendanceHistory() {
         }
         return downloadAttendance(session.id)
       },
-      () => toast.success(`Đã xuất CSV buổi ${session.class_code} · ${session.subject}.`),
+      () => toast.success(`Đã xuất báo cáo Excel buổi ${session.class_code} · ${session.subject}.`),
     )
   }
 
@@ -52,7 +52,7 @@ export default function AttendanceHistory() {
     <div className="cc-page">
       <PageHeader
         title="Lịch sử điểm danh"
-        description="Tra cứu kết quả điểm danh đã xác nhận và xuất báo cáo CSV theo lớp, môn học và buổi."
+        description="Tra cứu kết quả điểm danh đã xác nhận và xuất báo cáo Excel theo lớp, môn học và buổi."
       />
 
       <AttendanceSelection
@@ -127,7 +127,7 @@ export default function AttendanceHistory() {
                           </Link>
                           <IconButton
                             icon={Download}
-                            label={`Xuất CSV buổi ${row.class_code} · ${row.subject}`}
+                            label={`Xuất Excel buổi ${row.class_code} · ${row.subject}`}
                             variant="outline"
                             size="sm"
                             disabled={busy}

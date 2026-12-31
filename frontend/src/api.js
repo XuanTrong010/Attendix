@@ -76,7 +76,22 @@ function handleUnauthorized(status, payload, path) {
   }
 }
 
-export async function api(path, { method = 'GET', body, signal, blob = false, timeoutMs = 0 } = {}) {
+function parseDownloadFilename(header) {
+  if (!header) return null
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\n]+)/i.exec(header)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim())
+    } catch {
+      return utf8Match[1].trim()
+    }
+  }
+  const plainMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;\n]+)/i.exec(header)
+  const raw = plainMatch?.[1] || plainMatch?.[2]
+  return raw ? raw.trim() : null
+}
+
+export async function api(path, { method = 'GET', body, signal, blob = false, blobWithMeta = false, timeoutMs = 0 } = {}) {
   const headers = new Headers()
   let payload = body
   if (body && !(body instanceof FormData)) {
@@ -127,6 +142,12 @@ export async function api(path, { method = 'GET', body, signal, blob = false, ti
     throw new ApiError(response.status, errorPayload?.error)
   }
   if (response.status === 204) return null
+  if (blobWithMeta) {
+    return {
+      blob: await response.blob(),
+      filename: parseDownloadFilename(response.headers.get('Content-Disposition')),
+    }
+  }
   if (blob) return response.blob()
   return response.json()
 }

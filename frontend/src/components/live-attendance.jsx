@@ -78,13 +78,14 @@ function timeLabel(value, offset) {
 }
 
 export async function downloadAttendance(id) {
-  const blob = await api(`/attendance/sessions/${id}/csv`, { blob: true })
+  const { blob, filename } = await api(`/attendance/sessions/${id}/excel`, { blobWithMeta: true })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `diem-danh-${id}.csv`
+  link.download = filename || `Attendix_DiemDanh_${id}.xlsx`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return link.download
 }
 
 function Results({ session, offset, draft, setDraft, onUpdate, onUnlockAudio, onConfirmedSave, containerRef }) {
@@ -156,11 +157,11 @@ function Results({ session, offset, draft, setDraft, onUpdate, onUnlockAudio, on
                 onClick={() =>
                   run(
                     () => downloadAttendance(session.id),
-                    () => toast.success('Đã xuất tệp CSV điểm danh.'),
+                    () => toast.success('Đã xuất báo cáo Excel điểm danh.'),
                   )
                 }
               >
-                Xuất CSV
+                Xuất Excel
               </Button>
             )
           }
@@ -280,11 +281,11 @@ function Results({ session, offset, draft, setDraft, onUpdate, onUnlockAudio, on
                   onClick={() =>
                     run(
                       () => downloadAttendance(session.id),
-                      () => toast.success('Đã xuất tệp CSV điểm danh.'),
+                      () => toast.success('Đã xuất báo cáo Excel điểm danh.'),
                     )
                   }
                 >
-                  Xuất CSV
+                  Xuất Excel
                 </Button>
               )}
               <Button

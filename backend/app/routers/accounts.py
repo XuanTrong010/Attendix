@@ -57,7 +57,9 @@ class JoinInput(BaseModel):
 
 
 @router.get("/teachers")
-def teachers(db: Db, _admin: Admin):
+def teachers(db: Db, admin: Admin):
+    if admin.is_demo:
+        return {"items": []}
     rows = db.scalars(select(Account).where(Account.role == "teacher").order_by(Account.username))
     return {"items": [service.teacher_view(db, row) for row in rows]}
 
@@ -73,10 +75,12 @@ def update_teacher(account_id: PositiveId, body: TeacherInput, request: Request,
 
 
 @router.get("/registrations")
-def registrations(db: Db, _admin: Admin, status: Literal["pending", "active", "rejected"] = "pending",
+def registrations(db: Db, admin: Admin, status: Literal["pending", "active", "rejected"] = "pending",
                   page: int = 1, page_size: int = 50):
     if not 1 <= page <= 10000 or not 1 <= page_size <= 100:
         raise ApiError(422, "invalid_page", "Trang hoặc số dòng không hợp lệ.")
+    if admin.is_demo:
+        return {"items": [], "total": 0, "page": page, "page_size": page_size}
     condition = Account.status.in_(("pending", "approved")) if status == "pending" else Account.status == status
     query = select(Account).where(Account.role == "student", condition)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
@@ -92,7 +96,9 @@ def bulk_review(body: BulkReview, db: Db, admin: Admin):
 
 
 @router.get("/registrations/{account_id}")
-def registration_detail(account_id: PositiveId, db: Db, _admin: Admin):
+def registration_detail(account_id: PositiveId, db: Db, admin: Admin):
+    if admin.is_demo:
+        raise ApiError(404, "registration_not_found", "Không tìm thấy đăng ký sinh viên.")
     row = db.get(Account, account_id)
     if row is None or row.role != "student":
         raise ApiError(404, "registration_not_found", "Không tìm thấy đăng ký sinh viên.")

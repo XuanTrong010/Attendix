@@ -170,12 +170,13 @@ def _build_recent_activities(db, actor, allowed_class_ids: set[int]) -> list[dic
         )
 
     # 3. Newly added students (most recent 4 in scope)
+    is_scoped = actor.role != "admin" or bool(getattr(actor, "is_demo", False))
     new_students = db.execute(
         select(Student.id, Student.student_code, Student.full_name, Student.created_at, Class.class_code)
         .outerjoin(Class, Class.id == Student.class_id)
         .where(
             Student.is_deleted.is_(False),
-            Student.class_id.in_(allowed_class_ids) if actor.role != "admin" else True,
+            Student.class_id.in_(allowed_class_ids) if is_scoped else True,
         )
         .order_by(Student.created_at.desc(), Student.id.desc())
         .limit(4)
@@ -202,7 +203,7 @@ def _build_recent_activities(db, actor, allowed_class_ids: set[int]) -> list[dic
         .join(Student, Student.id == StudentDeletionEvent.student_id)
         .where(StudentDeletionEvent.result == "success")
     )
-    if actor.role != "admin":
+    if is_scoped:
         del_q = del_q.where(StudentDeletionEvent.actor_id == actor.account_id)
     for ev, scode in db.execute(del_q.order_by(StudentDeletionEvent.created_at.desc(), StudentDeletionEvent.id.desc()).limit(4)).all():
         action_title = {
@@ -251,12 +252,17 @@ def _build_recent_activities(db, actor, allowed_class_ids: set[int]) -> list[dic
             }
         )
 
-    # 6. Face review approvals/decisions (Admin ONLY — never leaked to lecturers)
+    # 6. Face review approvals/decisions (Admin ONLY — never leaked to lecturers or outside Demo scope)
     if actor.role == "admin":
-        face_events = db.execute(
+        face_ev_q = (
             select(FaceReviewEvent, Student.student_code)
             .join(Student, Student.id == FaceReviewEvent.student_id)
             .where(FaceReviewEvent.action.in_(("approve", "reject", "submit", "complete_deletion")))
+        )
+        if getattr(actor, "is_demo", False):
+            face_ev_q = face_ev_q.where(Student.class_id.in_(allowed_class_ids))
+        face_events = db.execute(
+            face_ev_q
             .order_by(FaceReviewEvent.created_at.desc(), FaceReviewEvent.id.desc())
             .limit(4)
         ).all()
@@ -298,7 +304,7 @@ def dashboard(
     sessions = select(AttendanceSession).where(AttendanceSession.class_id.in_(classes_subq))
     students = select(func.count(Student.id)).where(Student.is_deleted.is_(False))
     subjects = select(func.count(Subject.id))
-    if actor.role != "admin":
+    if actor.role != "admin" or getattr(actor, "is_demo", False):
         students = students.where(Student.class_id.in_(classes_subq))
         subjects = select(func.count(distinct(ClassSubject.subject_id))).where(ClassSubject.class_id.in_(classes_subq))
 

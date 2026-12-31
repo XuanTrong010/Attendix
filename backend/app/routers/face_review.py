@@ -7,8 +7,9 @@ from sqlalchemy import exists, select, func
 from ..errors import ApiError
 from ..face_access import FaceActor
 from ..models import Account, Class, FaceImage, FaceApproval, FaceReview, FaceReviewEvent, Student
-from ..security import Authenticated, require_admin
+from ..security import Authenticated, Session, require_admin
 from ..services import face_review as service
+from ..services.demo import DEMO_CLASS_CODE, is_demo_student
 from .face_images import Cipher
 from .management import Db, PositiveId, Search, OptionalClassId
 from ..database import search_key
@@ -42,8 +43,8 @@ def own_profile(db: Db, actor: Authenticated):
             "review": service.view(db, student.id)}
 
 
-@router.get("/face-reviews", dependencies=[Depends(require_admin)])
-def queue(db: Db, status: Literal["all", "pending_review", "deletion_requested", "rejected", "active", "draft", "withdrawn"] = "pending_review",
+@router.get("/face-reviews")
+def queue(db: Db, admin: Annotated[Session, Depends(require_admin)], status: Literal["all", "pending_review", "deletion_requested", "rejected", "active", "draft", "withdrawn"] = "pending_review",
           page: int = 1, q: Search = '', class_id: OptionalClassId = None):
     if not 1 <= page <= 10000:
         raise ApiError(422, "invalid_page", "Trang không hợp lệ.")
@@ -52,6 +53,8 @@ def queue(db: Db, status: Literal["all", "pending_review", "deletion_requested",
         condition = (exists().where(FaceApproval.student_id == FaceReview.student_id, FaceApproval.expires_at > service.now())
                      & FaceReview.consent_at.is_not(None) & FaceReview.status.not_in(["withdrawn", "deletion_requested"]))
     query = select(Student).outerjoin(FaceReview, Student.id == FaceReview.student_id).outerjoin(Class, Student.class_id == Class.id).where(Student.is_deleted.is_(False))
+    if admin.is_demo:
+        query = query.where(Class.class_code == DEMO_CLASS_CODE)
     if status != 'all':
         query = query.where(condition)
     if class_id is not None:
@@ -74,8 +77,10 @@ def detail(student_id: PositiveId, db: Db, actor: FaceActor):
     return service.view(db, student_id, admin=actor.role == "admin")
 
 
-@router.get("/face-reviews/{student_id}/events", dependencies=[Depends(require_admin)])
-def events(student_id: PositiveId, db: Db):
+@router.get("/face-reviews/{student_id}/events")
+def events(student_id: PositiveId, db: Db, admin: Annotated[Session, Depends(require_admin)]):
+    if admin.is_demo and not is_demo_student(db, student_id):
+        raise ApiError(403, "demo_account_restricted", "Tài khoản Admin Demo chỉ được xem hồ sơ minh họa.")
     rows = db.scalars(select(FaceReviewEvent).where(FaceReviewEvent.student_id == student_id)
                       .order_by(FaceReviewEvent.id.desc()).limit(100)).all()
     return {"items": [{"action": row.action, "actor_id": row.actor_id, "reason": row.reason,

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from ..config import settings
 from ..database import SessionLocal, begin_write
@@ -19,7 +19,14 @@ def live_account(db, username):
 
 
 def admin_exists(db):
-    return db.scalar(select(Account.id).where(Account.role == "admin").limit(1)) is not None
+    return (
+        db.scalar(
+            select(Account.id)
+            .where(Account.role == "admin", or_(Account.legacy_source.is_(None), Account.legacy_source != "demo"))
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def migrate_legacy_accounts():
@@ -199,17 +206,21 @@ def change_password(db, actor, current_password, new_password, security):
 
 
 def teacher_ids(actor):
+    if getattr(actor, "is_demo", False):
+        return select(Class.id).where(Class.class_code == "DEMO-AI01")
     return select(TeacherClass.class_id).where(TeacherClass.teacher_id == actor.account_id)
 
 
 def attendance_scope(actor, legacy_codes=None):
+    if getattr(actor, "is_demo", False):
+        return Class.class_code == "DEMO-AI01"
     if actor.role == "admin":
         return True
     return Class.id.in_(teacher_ids(actor)) if actor.role == 'teacher' else False
 
 
 def restricted_teacher(actor):
-    return actor.role == "teacher"
+    return actor.role == "teacher" or bool(getattr(actor, "is_demo", False))
 
 
 def require_teacher_classes(db, actor, class_ids):

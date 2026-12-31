@@ -114,6 +114,10 @@ async def process_registration(student_id: PositiveId, body: RegistrationInput, 
 def test_frame(class_id: PositiveId, request: Request, data: Annotated[bytes, Depends(read_frame)], db: Db,
                cipher: Cipher, actor: Authenticated):
     validate_actor(db, actor, ('admin',))
+    if getattr(actor, "is_demo", False):
+        from ..services.demo import is_demo_class
+        if not is_demo_class(db, class_id):
+            raise ApiError(403, "demo_account_restricted", "Tài khoản Admin Demo chỉ được kiểm thử trên lớp minh họa.")
     result = service.recognize(
         db,
         class_id,

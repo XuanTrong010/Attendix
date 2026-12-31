@@ -1,12 +1,15 @@
-"""Isolated Demo Account provisioning, read/preview scope, and backend write guards.
+"""Isolated Admin Demo Account provisioning, data scope helpers, and backend write guards.
 
 Security invariants:
-- The Demo Account is ALWAYS a dedicated ``teacher`` account (``legacy_source='demo'``),
-  NEVER an ``admin`` account, and NEVER shares credentials with any real user.
-- Its ``TeacherClass`` assignment is strictly restricted to the isolated ``DEMO-AI01``
-  class containing only fictional demo students and sample sessions.
-- All destructive or persistent write endpoints are blocked at the backend via
-  ``require_session`` + ``is_demo_write_allowed`` (fail-closed allowlist).
+- The Admin Demo Account is ALWAYS a dedicated ``admin`` account with
+  ``legacy_source='demo'`` (username ``admin_demo`` by default), NEVER the real
+  production Admin account, and NEVER exposes real Admin credentials.
+- Every read endpoint across Dashboard, Students, Classes, Attendance, Academic
+  Catalog, Accounts, Face Review, and FrameTest isolates ``actor.is_demo`` strictly
+  to the fictional ``DEMO-AI01`` scope (ZERO access to real production students,
+  classes, sessions, accounts, or face profiles).
+- All destructive or persistent write/configuration endpoints are blocked at the
+  backend via ``require_session`` + ``is_demo_write_allowed`` (fail-closed allowlist).
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 import os
 import re
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 
 from .. import database as db_mod
 from ..database import begin_write
@@ -43,7 +46,7 @@ DEMO_MAJOR_CODE = "DEMO"
 DEMO_SUBJECT_CODE = "DEMO101"
 DEMO_CLASS_CODE = "DEMO-AI01"
 
-DEFAULT_DEMO_USERNAME = "demo_giangvien"
+DEFAULT_DEMO_USERNAME = "admin_demo"
 DEFAULT_DEMO_PASSWORD = "AttendixDemo@2026"
 
 _DEMO_STUDENTS = (
@@ -54,7 +57,7 @@ _DEMO_STUDENTS = (
     ("DEMO005", "Võ Ngọc Hân (Demo)", "demo005@demo.attendix.edu.vn"),
 )
 
-# Strict backend allowlist for Demo Account HTTP write requests.
+# Strict backend allowlist for Admin Demo HTTP write requests.
 # Every other POST/PUT/PATCH/DELETE endpoint returns 403 demo_account_restricted.
 _DEMO_ALLOWED_WRITES = (
     ("POST", re.compile(r"^/api/auth/logout/?$")),
@@ -62,6 +65,8 @@ _DEMO_ALLOWED_WRITES = (
     ("POST", re.compile(r"^/api/attendance/sessions/[0-9]+/actions/?$")),
     ("POST", re.compile(r"^/api/attendance/sessions/[0-9]+/frames/?$")),
     ("POST", re.compile(r"^/api/attendance/sessions/[0-9]+/liveness-challenge/?$")),
+    ("POST", re.compile(r"^/api/classes/[0-9]+/face-recognition/test/?$")),
+    ("POST", re.compile(r"^/api/liveness/test-challenge/?$")),
     ("POST", re.compile(r"^/api/remote-vision/pairings/?$")),
     ("POST", re.compile(r"^/api/remote-vision/pairings/[A-Za-z0-9-]+/revoke/?$")),
 )
@@ -96,10 +101,49 @@ def is_demo_write_allowed(method: str, path: str) -> bool:
     return False
 
 
+def is_demo_class(db, class_id: int | None) -> bool:
+    if class_id is None:
+        return False
+    return (
+        db.scalar(
+            select(Class.id).where(Class.id == class_id, Class.class_code == DEMO_CLASS_CODE).limit(1)
+        )
+        is not None
+    )
+
+
+def is_demo_student(db, student_id: int | None) -> bool:
+    if student_id is None:
+        return False
+    return (
+        db.scalar(
+            select(Student.id)
+            .join(Class, Class.id == Student.class_id)
+            .where(Student.id == student_id, Class.class_code == DEMO_CLASS_CODE)
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _real_admin_exists(db) -> bool:
+    return (
+        db.scalar(
+            select(Account.id)
+            .where(
+                Account.role == "admin",
+                or_(Account.legacy_source.is_(None), Account.legacy_source != DEMO_LEGACY_SOURCE),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def _ensure_demo_in_db(db) -> Account | None:
     if not demo_account_enabled():
         return None
-    if db.scalar(select(Account.id).where(Account.role == "admin").limit(1)) is None:
+    if not _real_admin_exists(db):
         return None
 
     username = demo_username()
@@ -108,17 +152,13 @@ def _ensure_demo_in_db(db) -> Account | None:
 
     existing = db.scalar(select(Account).where(Account.legacy_source == DEMO_LEGACY_SOURCE))
     if existing is not None:
-        # Never elevate or alter a non-teacher account
-        if existing.role != "teacher":
-            return None
-        # Keep demo class link intact; do not re-hash on every request
         demo_cls = db.scalar(select(Class).where(Class.class_code == DEMO_CLASS_CODE))
-        if demo_cls is not None:
-            linked = db.scalars(
-                select(TeacherClass.class_id).where(TeacherClass.teacher_id == existing.id)
-            ).all()
-            if linked == [demo_cls.id]:
-                return existing
+        if (
+            existing.role == "admin"
+            and existing.login_key == key
+            and demo_cls is not None
+        ):
+            return existing
 
     begin_write(db)
     demo_account = db.scalar(select(Account).where(Account.legacy_source == DEMO_LEGACY_SOURCE))
@@ -133,18 +173,37 @@ def _ensure_demo_in_db(db) -> Account | None:
         demo_account = Account(
             username=username,
             login_key=key,
-            role="teacher",
+            role="admin",
             status="active",
             password_hash=hash_password(password),
-            full_name="Giảng viên Demo",
+            full_name="Quản trị viên Demo",
             legacy_source=DEMO_LEGACY_SOURCE,
             legacy_roster=False,
         )
         db.add(demo_account)
         db.flush()
-    elif demo_account.role != "teacher":
-        db.rollback()
-        return None
+    else:
+        # Upgrade any previous demo teacher account cleanly into isolated Admin Demo
+        conflict = db.scalar(
+            select(Account).where(
+                Account.login_key == key,
+                Account.status != "rejected",
+                Account.id != demo_account.id,
+            )
+        )
+        if conflict is not None:
+            db.rollback()
+            return None
+        changed = demo_account.role != "admin" or demo_account.login_key != key
+        demo_account.username = username
+        demo_account.login_key = key
+        demo_account.role = "admin"
+        demo_account.full_name = "Quản trị viên Demo"
+        demo_account.legacy_roster = False
+        if changed:
+            demo_account.password_hash = hash_password(password)
+            demo_account.credentials_version += 1
+        db.flush()
 
     cohort = db.scalar(select(Cohort).where(Cohort.code == DEMO_COHORT_CODE))
     if cohort is None:
@@ -179,9 +238,8 @@ def _ensure_demo_in_db(db) -> Account | None:
         db.add(ClassSubject(class_id=classroom.id, subject_id=subject.id))
         db.flush()
 
-    # Enforce strict isolation: Demo teacher ONLY has access to DEMO-AI01
+    # Keep TeacherClass clean (Admin Demo is scoped via Class.class_code == DEMO_CLASS_CODE)
     db.execute(delete(TeacherClass).where(TeacherClass.teacher_id == demo_account.id))
-    db.add(TeacherClass(teacher_id=demo_account.id, class_id=classroom.id))
     db.flush()
 
     # Seed isolated demo students (idempotent)
@@ -295,14 +353,14 @@ def ensure_demo_environment(db=None) -> Account | None:
 
 
 def demo_autofill_payload(db) -> dict:
-    """Return safe public Demo AutoFill metadata; NEVER returns real Admin or personal credentials."""
+    """Return safe public Admin Demo AutoFill metadata; NEVER returns real production Admin credentials."""
     if not demo_account_enabled():
         return {"enabled": False}
     account = _ensure_demo_in_db(db)
     if (
         account is None
         or account.status != "active"
-        or account.role != "teacher"
+        or account.role != "admin"
         or account.legacy_source != DEMO_LEGACY_SOURCE
     ):
         return {"enabled": False}
@@ -310,4 +368,5 @@ def demo_autofill_payload(db) -> dict:
         "enabled": True,
         "username": account.username,
         "password": demo_password(),
+        "role": "admin",
     }

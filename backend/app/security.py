@@ -106,7 +106,11 @@ class AdminSecurity:
         self.limit("login", 60)
         name = login_key(username)
         self.limit("login:" + name, 8)
-        if db.scalar(select(Account.id).where(Account.role == "admin").limit(1)) is None:
+        if db.scalar(
+            select(Account.id)
+            .where(Account.role == "admin", (Account.legacy_source.is_(None)) | (Account.legacy_source != "demo"))
+            .limit(1)
+        ) is None:
             raise ApiError(503, "admin_unconfigured", "Quản trị viên cần chạy lệnh khởi tạo tài khoản trên máy chủ.")
         account = db.scalar(select(Account).where(Account.login_key == name, Account.status != "rejected"))
         salt, expected = self.parse_hash(account.password_hash, account.role) if account else self.dummy_hash

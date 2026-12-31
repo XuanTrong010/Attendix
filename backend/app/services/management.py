@@ -186,6 +186,8 @@ def transfer_student(db: Session, student_id: int, from_class_id: int | None, to
 
 def _teacher_managed_class_ids(db: Session, actor) -> set[int] | None:
     """Return assigned class IDs for a restricted teacher, or None if unrestricted (admin/legacy)."""
+    if getattr(actor, "is_demo", False):
+        return set(db.scalars(select(Class.id).where(Class.class_code == "DEMO-AI01")).all())
     if actor.role == "admin":
         return None
     if actor.role == "teacher" and getattr(actor, "legacy_roster", False):
